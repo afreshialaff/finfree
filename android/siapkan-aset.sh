@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 A=android/app/src/main/assets/web
-rm -rf "$A" && mkdir -p "$A/ocr" "$A/font"
+rm -rf "$A" && mkdir -p "$A/ocr" "$A/font" android/app/src/main/res/drawable-nodpi
 cp index.html style.css app.js parser.js ./*.webp icon-192.png "$A/"
 cp icon-maskable.png android/app/src/main/res/drawable-nodpi/ikon_depan.png
 T=$(mktemp -d)
