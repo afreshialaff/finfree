@@ -23,7 +23,7 @@ async function connect() {
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && wait[m.id]) { wait[m.id](m); delete wait[m.id]; } };
 }
 const J = async x => {
-  const m = await new Promise(r => { wait[++n] = r; ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: `(async()=>{const W=m=>new Promise(r=>setTimeout(r,m)),q=s=>document.querySelector(s),G=()=>JSON.parse(localStorage['finfree.v1']);${x}})()`, awaitPromise: true, returnByValue: true } })); });
+  const m = await new Promise(r => { wait[++n] = r; ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: `(async()=>{const W=m=>new Promise(r=>setTimeout(r,m)),q=s=>document.querySelector(s),G=()=>JSON.parse(FinFreeAndroid.loadState());${x}})()`, awaitPromise: true, returnByValue: true } })); });
   if (m.result?.exceptionDetails) throw new Error(m.result.exceptionDetails.exception?.description);
   return m.result?.result?.value;
 };
@@ -76,10 +76,11 @@ shot('5-cadangan'); sh('input keyevent KEYCODE_BACK'); await W(800);
 
 // Tombol tambah harus bebas dari bilah sistem
 start(); await J(`location.hash='#/notif';await W(700)`); shot('6-notifikasi');
-cek('tidak ada kerusakan aplikasi', !/FATAL EXCEPTION/.test(sh('logcat -d -s AndroidRuntime:E')), sh('logcat -d -s AndroidRuntime:E').slice(0, 1500));
+const rusak = () => sh('logcat -d -s AndroidRuntime:E').includes(`Process: ${PKG}`); // aplikasi lain di emulator boleh rusak sendiri
+cek('tidak ada kerusakan aplikasi', !rusak(), sh('logcat -d -s AndroidRuntime:E').slice(0, 1500));
 
 adb('uninstall', PKG); adb('install', releaseApk); sh('logcat -c'); start(); await W(7000);
 const pid = sh(`pidof ${PKG} || true`); shot('7-rilis');
-cek('versi rilis terpasang dan terbuka', pid && !/FATAL EXCEPTION/.test(sh('logcat -d -s AndroidRuntime:E')));
+cek('versi rilis terpasang dan terbuka', pid && !rusak());
 cek('versi rilis bukan versi debug', !/\bDEBUGGABLE\b/.test(sh(`dumpsys package ${PKG} | grep -i flags=`)));
 console.log(gagal ? `${gagal} GAGAL` : 'SEMUA LOLOS'); process.exit(gagal ? 1 : 0);

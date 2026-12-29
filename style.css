@@ -39,7 +39,7 @@ svg { display: block; flex: none; }
 .muted { color: var(--muted); } .small { font-size: .875rem; } .good { color: var(--good); } .warn { color: var(--warn); }
 
 /* Rangka */
-main { max-width: 560px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 18px calc(124px + env(safe-area-inset-bottom)); display: grid; gap: 18px; }
+main { max-width: 560px; margin: 0 auto; padding: 16px 18px 124px; padding: max(16px, env(safe-area-inset-top)) 18px calc(124px + env(safe-area-inset-bottom)); display: grid; gap: 18px; }
 main > * { min-width: 0; }
 .top { display: flex; align-items: center; gap: 12px; min-height: 48px; }
 .top h1 { flex: 1; min-width: 0; }
