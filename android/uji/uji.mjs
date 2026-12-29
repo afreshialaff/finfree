@@ -1,0 +1,85 @@
+// Menguji APK di emulator lewat adb dan DevTools WebView. Notifikasi dikirim oleh com.android.shell.
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+const [debugApk, releaseApk] = process.argv.slice(2), PKG = 'id.finfree.app';
+const W = ms => new Promise(r => setTimeout(r, ms));
+const adb = (...a) => execFileSync('adb', a, { maxBuffer: 5e7 });
+const sh = c => adb('shell', c).toString().trim();
+fs.mkdirSync('hasil', { recursive: true });
+const shot = n => fs.writeFileSync(`hasil/${n}.png`, adb('exec-out', 'screencap', '-p'));
+let gagal = 0;
+const cek = (nama, ok, info = '') => { if (!ok) gagal++; console.log(`${ok ? 'LOLOS' : 'GAGAL'}  ${nama}${ok ? '' : '  ' + JSON.stringify(info)}`); };
+const until = async (f, ms = 20000) => { const t = Date.now(); let v; do { try { v = await f(); } catch { v = null; } if (v) return v; await W(400); } while (Date.now() - t < ms); return v; };
+
+let ws, n = 0; const wait = {};
+async function connect() {
+  const page = await until(async () => {
+    const pid = sh(`pidof ${PKG}`); if (!pid) return null;
+    adb('forward', 'tcp:9222', `localabstract:webview_devtools_remote_${pid}`);
+    return (await (await fetch('http://127.0.0.1:9222/json')).json()).find(x => x.type === 'page');
+  }, 60000);
+  if (!page) throw new Error('WebView tidak bisa dihubungi');
+  ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && wait[m.id]) { wait[m.id](m); delete wait[m.id]; } };
+}
+const J = async x => {
+  const m = await new Promise(r => { wait[++n] = r; ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: `(async()=>{const W=m=>new Promise(r=>setTimeout(r,m)),q=s=>document.querySelector(s),G=()=>JSON.parse(localStorage['finfree.v1']);${x}})()`, awaitPromise: true, returnByValue: true } })); });
+  if (m.result?.exceptionDetails) throw new Error(m.result.exceptionDetails.exception?.description);
+  return m.result?.result?.value;
+};
+const post = (tag, title, text) => sh(`cmd notification post -S bigtext -t '${title}' ${tag} '${text}'`);
+const start = () => sh(`am start -W -n ${PKG}/.MainActivity`);
+
+adb('install', '-r', debugApk);
+sh('logcat -c'); start(); await connect(); await W(2000);
+cek('halaman sambutan tampil', await until(() => J(`return !!q('#start')`)));
+cek('gambar dan font lokal termuat', await J(`await document.fonts.ready;return [...document.images].every(i=>i.naturalWidth)&&document.fonts.check('16px "Instrument Sans"')`));
+shot('1-sambutan');
+await J(`q('#w-name').value='Uji';q('#w-bank').value='1000000';q('#w-cash').value='100000';q('#start').requestSubmit();await W(600)`);
+cek('beranda terbuka', await J(`return !!q('.hero')`));
+cek('izin internet tidak ada', !/android\.permission\.INTERNET/.test(sh(`dumpsys package ${PKG}`)));
+cek('daftar aplikasi HP terbaca', (await J(`return JSON.parse(FinFreeAndroid.apps()).length`)) > 2);
+cek('izin notifikasi awalnya mati', (await J(`return FinFreeAndroid.allowed()`)) === false);
+sh(`cmd notification allow_listener ${PKG}/${PKG}.NotifService`); await W(2500);
+cek('izin notifikasi aktif setelah diberi', await J(`return FinFreeAndroid.allowed()`));
+
+post('t0', 'Bank Uji', 'Pembayaran Rp 99.000 ke TOKO LAIN berhasil'); await W(2000);
+cek('aplikasi yang tidak dipilih dilewati', (await J(`return G().inbox.length+JSON.parse(FinFreeAndroid.pending()).length`)) === 0);
+
+await J(`const g=G();g.apps={'com.android.shell':{label:'Shell',wallet:g.wallets[0].id}};localStorage['finfree.v1']=JSON.stringify(g);location.reload()`).catch(() => {});
+await W(3000);
+post('t1', 'Transaksi Berhasil', 'Pembayaran QRIS Rp 25.000 ke KEDAI SENJA berhasil');
+cek('uang keluar terbaca saat aplikasi terbuka', await until(() => J(`const x=G().inbox.find(i=>i.amt===25000);return x&&x.type==='out'&&x.note==='Kedai Senja'`)), await J(`return G().inbox`));
+post('t2', 'OTP', 'Kode OTP 123456 untuk transaksi Rp 500.000'); post('t3', 'Info', 'Halo selamat pagi'); await W(2000);
+cek('OTP dan pesan biasa dilewati', (await J(`return G().inbox.length+JSON.parse(FinFreeAndroid.pending()).length`)) === 1);
+
+sh('input keyevent KEYCODE_HOME'); await W(1000);
+post('t4', 'Dana Masuk', 'Dana masuk Rp 1.500.000 dari BUDI SANTOSO'); await W(2000); start();
+cek('uang masuk terbaca saat aplikasi di latar', await until(() => J(`const x=G().inbox.find(i=>i.amt===1500000);return x&&x.type==='in'`)), await J(`return G().inbox`));
+await J(`location.hash='#/cek';await W(700)`); shot('2-perlu-dicek');
+await J(`q('[data-act=takeall]').click();await W(500)`);
+cek('dua transaksi tersimpan dan antrean kosong', await J(`return G().tx.length===2&&!G().inbox.length&&FinFreeAndroid.pending()==='[]'`));
+
+sh(`am force-stop ${PKG}`); start(); await connect(); await W(2000);
+cek('catatan tetap ada setelah aplikasi ditutup', (await J(`return G().tx.length`)) === 2);
+await J(`location.hash='#/';await W(700)`); shot('3-beranda');
+
+await J(`location.hash='#/catat';await W(500);const c=document.createElement('canvas');c.width=700;c.height=620;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,700,620);x.fillStyle='#111';x.font='34px sans-serif';
+['TOKO CONTOH','Roti Tawar      15.000','Susu Segar      22.500','TOTAL           37.500','TUNAI           50.000','KEMBALI         12.500'].forEach((t,i)=>x.fillText(t,60,80+i*85));
+const b=await new Promise(r=>c.toBlob(r,'image/png')),d=new DataTransfer();d.items.add(new File([b],'struk.png',{type:'image/png'}));const f=q('#receipt');f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}))`);
+cek('struk terbaca tanpa internet', await until(() => J(`return q('#f-amt')&&q('#f-amt').value==='37.500'`), 90000), await J(`return [q('#scanmsg')?.textContent,q('#f-amt')?.value]`));
+shot('4-struk');
+
+await J(`location.hash='#/profil';await W(500);q('[data-act=backup]').click()`); await W(3000);
+cek('cadangan membuka penyimpan file Android', /documentsui/i.test(sh('dumpsys activity activities | grep -m3 -i resumed')), sh('dumpsys activity activities | grep -m3 -i resumed'));
+shot('5-cadangan'); sh('input keyevent KEYCODE_BACK'); await W(800);
+
+// Tombol tambah harus bebas dari bilah sistem
+start(); await J(`location.hash='#/notif';await W(700)`); shot('6-notifikasi');
+cek('tidak ada kerusakan aplikasi', !/FATAL EXCEPTION/.test(sh('logcat -d -s AndroidRuntime:E')), sh('logcat -d -s AndroidRuntime:E').slice(0, 1500));
+
+adb('uninstall', PKG); adb('install', releaseApk); sh('logcat -c'); start(); await W(7000);
+const pid = sh(`pidof ${PKG} || true`); shot('7-rilis');
+cek('versi rilis terpasang dan terbuka', pid && !/FATAL EXCEPTION/.test(sh('logcat -d -s AndroidRuntime:E')));
+cek('versi rilis tidak bisa disadap DevTools', !sh('cat /proc/net/unix | grep webview_devtools || true').includes(`_${pid}`));
+console.log(gagal ? `${gagal} GAGAL` : 'SEMUA LOLOS'); process.exit(gagal ? 1 : 0);

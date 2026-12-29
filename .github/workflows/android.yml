@@ -1,0 +1,80 @@
+name: APK Android
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+permissions:
+  contents: read
+concurrency:
+  group: apk
+jobs:
+  bangun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: sh android/siapkan-aset.sh
+      - name: Bangun APK
+        working-directory: android
+        env:
+          KEYSTORE_B64: ${{ secrets.FINFREE_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.FINFREE_KEYSTORE_PASS }}
+          KEYSTORE_FILE: ${{ runner.temp }}/finfree.p12
+        run: |
+          printf %s "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
+          gradle --no-daemon assembleRelease assembleDebug lintRelease
+          rm -f "$KEYSTORE_FILE"
+          mkdir -p ../keluar
+          cp app/build/outputs/apk/release/app-release.apk ../keluar/finfree.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../keluar/uji.apk
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs ../keluar/finfree.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: keluar }
+  uji:
+    needs: bangun
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { api: [29, 34] }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: keluar }
+      - name: Aktifkan KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: node android/uji/uji.mjs keluar/uji.apk keluar/finfree.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'layar-${{ matrix.api }}', path: hasil }
+  rilis:
+    needs: uji
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: keluar }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v1.0.${{ github.run_number }}" keluar/finfree.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "FinFree Android 1.0.${{ github.run_number }}" --notes "Unduh finfree.apk lalu buka di HP Android 8 atau lebih baru. Aplikasi ini tidak memiliki izin internet."
