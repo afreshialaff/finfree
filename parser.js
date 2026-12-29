@@ -242,7 +242,62 @@
     return { type: 'out', amt: total, guessed, alts: cand.filter(v => v !== total && v !== disc).slice(0, 4), disc, cat: guessCat(text.toLowerCase(), 'out'), wallet: null, to: null, note: titleCase(merchant.toLowerCase()), date: date || iso(now), dateFound: !!date };
   }
 
-  const api = { parseText, parseReceipt, guessCat, iso };
+
+  /* ---------- Notifikasi bank & e-wallet ---------- */
+  const EWALLET = /gopay|gojek|ovo|\bdana\b|shopee|link ?aja|doku|i\.?saku|astrapay/i;
+  const FINANCE = /\b(bca|mybca|bri|brimo|bni|wondr|livin|mandiri|jago|seabank|bsi|byond|gopay|gojek|ovo|dana|shopee|shopeepay|linkaja|cimb|octo|permata|permatamobile|danamon|d-bank|jenius|blu|neobank|allo|flip|superbank|krom|btn|bale|ocbc|panin|maybank|uob|tmrw|muamalat|sinarmas|hibank|raya|doku|isaku|astrapay)\b/i;
+  const N_SECRET = /\b(otp|kode (verifikasi|rahasia|keamanan|otp|akses)|verification code|one[- ]time)\b/i;
+  const N_FAIL = /\b(gagal|dibatalkan|ditolak|tidak berhasil|belum (dibayar|berhasil|selesai)|menunggu pembayaran|menunggu konfirmasi|kedaluwarsa|kadaluarsa|failed|declined|jatuh tempo|segera bayar|tagihan (kamu|anda) (sudah )?(terbit|tersedia))\b/i;
+  const N_PROMO = /\b(promo|diskon|hingga|s\/d|mulai dari|menangkan|berhadiah|voucher|pinjaman|paylater|klaim|yuk|ayo|buruan|gratis|kesempatan|undian|ajak teman|cuma|hanya)\b/i;
+  const N_DONE = /\b(berhasil|sukses|telah|sudah|successful|success|completed|masuk|keluar|diterima|menerima|didebet|dikreditkan)\b/i;
+  const N_IN = /\b((uang|dana|transfer|saldo) masuk|masuk (ke|sebesar|rp)|(menerima|terima|dapat|mendapat(kan)?) (uang|transfer|dana|saldo|pembayaran|kiriman|refund|rp|idr)|kamu (menerima|dapat)|dikreditkan|kredit|refund|pengembalian dana|bertambah|dikirimi|received|credited|cr)\b/i;
+  const N_OUT = /\b((uang|dana|transfer|saldo) keluar|transfer (ke|kepada|berhasil|sebesar|rp|idr)|(pembayaran|bayar|belanja|pembelian|transaksi|payment|purchase)|debit|didebet|terdebet|tarik tunai|penarikan|berkurang|(kirim|mengirim|terkirim) (uang|dana|rp|idr)?|paid|spent|db)\b/i;
+
+  function notifAmount(s) {
+    const re = /(?:\brp|\bidr)\.?\s*(\d[\d.,]*)/gi;
+    const all = [];
+    let m;
+    while ((m = re.exec(s))) {
+      const v = parseInt(m[1].replace(/[.,]+$/, '').replace(/[.,]\d{2}$/, '').replace(/[.,]/g, ''), 10);
+      if (!v) continue;
+      const side = /\b(saldo( (akhir|anda|kamu|saat ini|tersisa|sekarang))*|sisa( saldo)?|limit|biaya( admin| transaksi| layanan)?|admin|fee|balance)( (adalah|menjadi|sebesar))?\s*:?\s*$/i.test(s.slice(0, m.index));
+      all.push({ v, side });
+    }
+    const main = all.find(x => !x.side);
+    return main ? main.v : 0;
+  }
+  function notifParty(s, type) {
+    const words = type === 'in' ? 'dari|from' : 'di|ke|kepada|merchant|to|at';
+    const re = new RegExp(`\\b(?:${words})\\s*:?\\s+([\\p{L}\\d][\\p{L}\\d&.'*\\-/ ]{1,40}?)(?=\\s+(?:sebesar|senilai|sejumlah|pada|berhasil|rp|idr|dengan|melalui|via|tgl|tanggal|telah|sudah|sukses|no\\b|rek\\b|menggunakan|pakai|dari|ke)\\b|[.,;:!()\\n]|\\s-\\s|$)`, 'giu');
+    let m;
+    while ((m = re.exec(s))) {
+      const n = m[1].replace(/[*\dxX]{4,}/g, ' ').replace(/\s+/g, ' ').trim();
+      if (n.length >= 3 && !/^(rekening|rek|saldo|akun|kamu|anda|nomor|no|kartu|bank|dompet|aplikasi|sini|dalam)\b/i.test(n)) return titleCase(n.toLowerCase()).slice(0, 40);
+    }
+    return '';
+  }
+  // null = bukan transaksi (OTP, promo, gagal). sure=false = perlu diperhatikan.
+  function parseNotif(n, wallets) {
+    const s = `${n.title || ''}. ${n.text || ''}`.replace(/\s*\n\s*/g, '. ').replace(/[ \t\u00a0]+/g, ' ');
+    if (N_SECRET.test(s) || N_FAIL.test(s)) return null;
+    const amt = notifAmount(s);
+    if (!amt) return null;
+    const isIn = N_IN.test(s), isOut = N_OUT.test(s), top = /\b(top ?up|isi saldo)\b/i.test(s);
+    if (N_PROMO.test(s) && !N_DONE.test(s)) return null;
+    if (/\bcashback (hingga|sampai)\b/i.test(s)) return null;
+    const label = n.app || '', ew = EWALLET.test(label), d = new Date(n.time);
+    const own = wallets.find(w => new RegExp(`\\b${escRe(w.name.toLowerCase())}\\b`).test(label.toLowerCase())) || wallets.find(w => w.kind === (ew ? 'ewallet' : 'bank')) || wallets[0];
+    let type = isIn && !isOut ? 'in' : isOut && !isIn ? 'out' : /\b(transfer|dana|uang|saldo) masuk\b|\b(menerima|dikreditkan|refund)\b/i.test(s) ? 'in' : 'out';
+    let wallet = own && own.id, to = null;
+    if (top) {
+      const e = ew ? own : wallets.find(w => w.kind === 'ewallet'), b = ew ? wallets.find(w => w.kind === 'bank') : own;
+      if (e && b && e.id !== b.id) { type = 'move'; wallet = b.id; to = e.id; }
+    }
+    const note = type === 'move' ? 'Top up' : notifParty(s, type) || label;
+    return { type, amt, disc: 0, cat: guessCat(s.toLowerCase(), type) || 'lain', wallet, to, note, date: iso(d), hm: `${pad(d.getHours())}:${pad(d.getMinutes())}`, sure: top || isIn !== isOut };
+  }
+
+  const api = { parseText, parseReceipt, parseNotif, FINANCE, guessCat, iso };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Parser = api;
 })(this);
