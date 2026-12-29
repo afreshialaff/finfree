@@ -4,14 +4,17 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.speech.RecognizerIntent;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -63,8 +66,18 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         setContentView(web);
+        SharedPreferences p = getPreferences(MODE_PRIVATE);
+        if (p.contains("latar")) paintBars(p.getInt("latar", 0), p.getBoolean("gelap", false));
         live = new WeakReference<>(this);
         web.loadUrl(HOME);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void paintBars(int color, boolean dark) {
+        getWindow().setStatusBarColor(color);
+        getWindow().setNavigationBarColor(color);
+        getWindow().getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        web.setBackgroundColor(color);
     }
 
     @Override
@@ -203,6 +216,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openAppInfo() {
             open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
+        }
+
+        /** Bilah sistem mengikuti nuansa yang dipilih di aplikasi. */
+        @JavascriptInterface
+        public void setBars(String hex, boolean dark) {
+            if (!hex.matches("#[0-9A-Fa-f]{6}")) return;
+            int color = Color.parseColor(hex);
+            getPreferences(MODE_PRIVATE).edit().putInt("latar", color).putBoolean("gelap", dark).apply();
+            runOnUiThread(() -> paintBars(color, dark));
         }
 
         @JavascriptInterface

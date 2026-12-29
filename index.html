@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FinFree: catatan keuangan</title>
 <meta name="description" content="Catat pengeluaran dengan mengetik, bicara, atau memindai struk.">
-<meta name="theme-color" content="#FFF3F5">
+<meta name="theme-color" content="#EEF9FF">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -14,13 +14,14 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Instrument+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="app"><noscript>FinFree butuh JavaScript untuk berjalan.</noscript></div>
 <dialog id="dlg" aria-labelledby="dlg-title"></dialog>
 <div id="party" hidden></div>
+<div id="lock" role="dialog" aria-modal="true" aria-labelledby="lock-t" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="receipt" accept="image/*" hidden>
 <input type="file" id="restore" accept="application/json,.json" hidden>

@@ -28,12 +28,14 @@ const J = async x => {
   return m.result?.result?.value;
 };
 const post = (tag, title, text) => sh(`cmd notification post -S bigtext -t '${title}' ${tag} '${text}'`);
-const start = () => sh(`am start -W -n ${PKG}/.MainActivity`);
+const start = () => { // emulator kadang belum siap, jadi dicoba sampai lima kali
+  for (let i = 1; ; i++) try { return sh(`am start -W -n ${PKG}/.MainActivity`); } catch (e) { console.log(`am start gagal ke-${i}: ${String(e.stderr || e).slice(0, 200)}`); if (i === 5) throw e; execFileSync('sleep', ['3']); }
+};
 
 adb('install', '-r', debugApk);
 sh('logcat -c'); start(); await connect(); await W(2000);
 cek('halaman sambutan tampil', await until(() => J(`return !!q('#start')`)));
-cek('gambar dan font lokal termuat', await J(`await document.fonts.ready;return [...document.images].every(i=>i.naturalWidth)&&document.fonts.check('16px "Instrument Sans"')`));
+cek('gambar dan font lokal termuat', await J(`await document.fonts.ready;return [...document.images].every(i=>i.naturalWidth)&&document.fonts.check('16px "Plus Jakarta Sans"')`));
 shot('1-sambutan');
 await J(`q('#w-name').value='Uji';q('#w-bank').value='1000000';q('#w-cash').value='100000';q('#start .primary').click();await W(600)`);
 cek('beranda terbuka', await J(`return !!q('.hero')`));
@@ -60,7 +62,19 @@ await J(`location.hash='#/cek';await W(700)`); shot('2-perlu-dicek');
 await J(`q('[data-act=takeall]').click();await W(100)`);
 cek('dua transaksi tersimpan dan antrean kosong', await J(`return G().tx.length===2&&!G().inbox.length&&FinFreeAndroid.pending()==='[]'`));
 
+// Tagihan, nuansa, dan kunci PIN
+await J(`location.hash='#/tagihan';await W(500);q('main [data-act=bill]').click();await W(300);q('#d-name').value='Listrik';q('#d-amt').value='450.000';q('#dlg form .primary').click();await W(500)`);
+cek('tagihan tersimpan dengan hitung mundur', await J(`const b=G().bills;return b.length===1&&b[0].amt===450000&&!!q('.lembar .pill').textContent`)); shot('11-tagihan');
+await J(`location.hash='#/dompet';await W(500)`); shot('12-kartu');
+await J(`location.hash='#/profil';await W(500);q('[data-act=nuansa][data-v=hutan]').click();await W(500)`); shot('13-pengaturan');
+const PIN = `const pin=async s=>{for(const c of s){q('[data-pin="'+c+'"]').click();await W(250)}await W(400)};`;
+await J(PIN + `q('[data-act=pin]').click();await W(300);await pin('2580');await pin('2580')`);
+cek('kunci PIN tersimpan tanpa angka aslinya', await J(`const p=G().pin;return !!p&&p.hash.length===64&&!JSON.stringify(p).includes('"2580"')`));
+
 sh(`am force-stop ${PKG}`); start(); await connect(); await W(2000);
+cek('PIN diminta saat dibuka lagi', await J(`return !q('#lock').hidden&&getComputedStyle(q('#app')).visibility==='hidden'`)); shot('14-kunci');
+cek('PIN salah ditolak', await J(PIN + `await pin('1111');return !q('#lock').hidden`));
+cek('PIN benar membuka catatan', await J(PIN + `await pin('2580');return q('#lock').hidden&&document.documentElement.dataset.nuansa==='hutan'`));
 cek('catatan tetap ada setelah aplikasi ditutup', (await J(`return G().tx.length`)) === 2);
 await J(`location.hash='#/';await W(700)`); shot('3-beranda');
 

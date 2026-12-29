@@ -7,5 +7,5 @@
         <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
-    <color name="latar">#1B1014</color>
+    <color name="latar">#010A17</color>
 </resources>
