@@ -364,6 +364,7 @@
       <div><p class="flabel" style="margin-bottom:6px">Tampilan</p><div class="seg" role="group" aria-label="Tampilan">${[['auto', 'Ikut perangkat'], ['light', 'Terang'], ['dark', 'Gelap']].map(([k, n]) => `<button data-act="theme" data-v="${k}" aria-pressed="${S.theme === k}">${n}</button>`).join('')}</div></div></section>
       <section class="card stack"><div><h2>Cadangan data</h2><p class="small muted" style="margin-top:6px">${BR ? 'Catatan hanya ada di HP ini. Menghapus aplikasi ikut menghapusnya' : 'Catatan hanya ada di browser ini. Menghapus data browser ikut menghapusnya'}, jadi unduh cadangan secara berkala.</p></div><div class="row"><button class="btn primary" data-act="backup">Unduh cadangan</button><button class="btn" data-act="restore">Pulihkan</button></div></section>
       ${BR ? '<a class="card between" style="text-decoration:none;align-items:center" href="#/notif"><span><b>Catat dari notifikasi</b><br><span class="small muted">Pilih bank dan e-wallet yang dibaca</span></span>' + ic('next') + '</a>' : ''}
+      ${BR && BR.version ? `<section class="card stack" style="gap:12px"><div><h2>Pembaruan</h2><p class="small muted" style="margin-top:6px">Versi terpasang: <b>${esc(BR.version())}</b>. Tombol ini membuka halaman unduhan di browser. Kalau nomor di sana lebih baru, unduh finfree.apk lalu ketuk Perbarui. Jangan hapus aplikasi ini, supaya catatan tetap ada.</p></div><button class="btn primary" data-act="update">Cek pembaruan</button></section>` : ''}
       <section class="card stack"><h2>Privasi</h2><p class="small muted">${BR ? 'Aplikasi ini tidak punya izin internet. Struk dan notifikasi dibaca di HP ini, dan foto struk tidak disimpan. Fitur bicara memakai pengenal suara bawaan HP, yang bisa memakai internet sendiri.' : 'Struk dibaca di perangkat ini dan fotonya tidak disimpan. Mesin pembacanya diunduh dari internet saat pertama dipakai. Fitur bicara memakai layanan pengenal suara bawaan browser, yang bisa mengirim rekaman ke server pembuat browser.'}</p><button class="btn danger" data-act="wipe">Hapus semua data</button></section></main>`;
   }
 
@@ -580,7 +581,7 @@
     wipe() { ask({ title: 'Hapus semua data?', text: `${S.tx.length} transaksi, dompet, anggaran, dan target akan hilang dan tidak bisa dikembalikan.`, ok: 'Hapus semua', danger: true, onOk() { S = { ...fresh(), theme: S.theme }; save(); syncApps(); go('#/'); } }); },
     take(b) { takeInbox(S.inbox.filter(x => x.id === b.dataset.id)); }, takeall() { takeInbox(S.inbox.filter(x => x.sure && !twin(x))); },
     skip(b) { const x = S.inbox.find(y => y.id === b.dataset.id); S.inbox = S.inbox.filter(y => y !== x); save(); render(); toast('Notifikasi diabaikan', () => { S.inbox.push(x); save(); render(); }); },
-    access() { BR.openAccess(); }, appinfo() { BR.openAppInfo(); }, allapps() { allApps = !allApps; render(); }
+    access() { BR.openAccess(); }, update() { BR.openUpdate(); }, appinfo() { BR.openAppInfo(); }, allapps() { allApps = !allApps; render(); }
   };
   document.addEventListener('click', e => {
     const set = e.target.closest('[data-set]');

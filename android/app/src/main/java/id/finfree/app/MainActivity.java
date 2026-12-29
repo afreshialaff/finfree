@@ -205,9 +205,24 @@ public class MainActivity extends Activity {
             open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
         }
 
+        @JavascriptInterface
+        public String version() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (PackageManager.NameNotFoundException e) {
+                return "tidak diketahui";
+            }
+        }
+
+        /** Dibuka oleh browser, karena aplikasi ini tidak punya izin internet. */
+        @JavascriptInterface
+        public void openUpdate() {
+            open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/afreshialaff/finfree/releases/latest")));
+        }
+
         private void open(Intent i) {
             runOnUiThread(() -> {
-                try { startActivity(i); } catch (ActivityNotFoundException e) { toast("Halaman pengaturan tidak ditemukan di HP ini."); }
+                try { startActivity(i); } catch (ActivityNotFoundException e) { toast("Tidak ada aplikasi di HP ini yang bisa membuka halaman itu."); }
             });
         }
 

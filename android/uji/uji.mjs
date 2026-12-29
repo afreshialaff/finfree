@@ -1,7 +1,7 @@
 // Menguji APK di emulator lewat adb dan DevTools WebView. Notifikasi dikirim oleh com.android.shell.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-const [debugApk, releaseApk] = process.argv.slice(2), PKG = 'id.finfree.app';
+const [debugApk, releaseApk, lamaApk] = process.argv.slice(2), PKG = 'id.finfree.app';
 const W = ms => new Promise(r => setTimeout(r, ms));
 const adb = (...a) => execFileSync('adb', a, { maxBuffer: 5e7 });
 const sh = c => adb('shell', c).toString().trim();
@@ -74,6 +74,12 @@ await J(`location.hash='#/profil';await W(500);q('[data-act=backup]').click()`);
 cek('cadangan membuka penyimpan file Android', /documentsui/i.test(sh('dumpsys activity activities | grep -m3 -i resumed')), sh('dumpsys activity activities | grep -m3 -i resumed'));
 shot('5-cadangan'); sh('input keyevent KEYCODE_BACK'); await W(800);
 
+start(); await W(800); await J(`location.hash='#/profil';await W(500);q('[data-act=update]').scrollIntoView({block:'center'});await W(300)`); shot('8-pembaruan');
+cek('nomor versi tampil', await J(`return /^1\\.0\\.\\d+$/.test(FinFreeAndroid.version())&&q('main').textContent.includes(FinFreeAndroid.version())`));
+await J(`q('[data-act=update]').click()`); await W(3500);
+const depan = sh('dumpsys activity activities | grep -m3 -i resumed'); shot('9-browser');
+cek('Cek pembaruan membuka aplikasi lain', !depan.includes(PKG), depan);
+
 // Tombol tambah harus bebas dari bilah sistem
 start(); await J(`location.hash='#/notif';await W(700)`); shot('6-notifikasi');
 const rusak = () => sh('logcat -d -s AndroidRuntime:E').includes(`Process: ${PKG}`); // aplikasi lain di emulator boleh rusak sendiri
@@ -83,4 +89,21 @@ adb('uninstall', PKG); adb('install', releaseApk); sh('logcat -c'); start(); awa
 const pid = sh(`pidof ${PKG} || true`); shot('7-rilis');
 cek('versi rilis terpasang dan terbuka', pid && !rusak());
 cek('versi rilis bukan versi debug', !/\bDEBUGGABLE\b/.test(sh(`dumpsys package ${PKG} | grep -i flags=`)));
+// Pasang versi baru di atas rilis sebelumnya
+adb('uninstall', PKG); adb('install', lamaApk); start(); await W(5000);
+const ketuk = async teks => until(async () => {
+  sh('uiautomator dump /sdcard/u.xml'); const m = sh('cat /sdcard/u.xml').match(new RegExp(`(?:text|content-desc)="${teks}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`));
+  if (!m) return false; sh(`input tap ${(+m[1] + +m[3]) / 2 | 0} ${(+m[2] + +m[4]) / 2 | 0}`); return true;
+}, 40000);
+cek('versi lama bisa diisi', await ketuk('Buka catatan saya')); await W(1500);
+sh(`cmd notification allow_listener ${PKG}/${PKG}.NotifService`);
+adb('root'); await W(2500); adb('wait-for-device');
+const catatan = () => sh(`cat /data/data/${PKG}/files/catatan.json`), kode = () => +sh(`dumpsys package ${PKG} | grep -m1 versionCode`).match(/versionCode=(\d+)/)[1];
+const isi = await until(catatan), k1 = kode();
+adb('install', '-r', releaseApk); const k2 = kode();
+cek('versi baru terpasang di atas versi lama', k2 > k1, [k1, k2]);
+cek('catatan utuh setelah diperbarui', isi.includes('wallets') && catatan() === isi);
+cek('izin notifikasi tetap ada setelah diperbarui', sh('settings get secure enabled_notification_listeners').includes(PKG));
+sh('logcat -c'); start(); await W(6000); shot('10-diperbarui');
+cek('versi baru terbuka dengan catatan lama', !rusak() && JSON.parse(catatan()).wallets.length === JSON.parse(isi).wallets.length);
 console.log(gagal ? `${gagal} GAGAL` : 'SEMUA LOLOS'); process.exit(gagal ? 1 : 0);
