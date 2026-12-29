@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hanya APK uji: boleh menghubungi server tiruan di 127.0.0.1 tanpa https. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/uji_jaringan" />
+</manifest>

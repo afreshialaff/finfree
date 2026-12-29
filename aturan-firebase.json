@@ -1,0 +1,13 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "r": {
+      "$ruang": {
+        ".read": "$ruang.length === 64",
+        ".write": "$ruang.length === 64",
+        "$butir": { ".validate": "newData.isString() && $butir.length === 40 && newData.val().length < 8000" }
+      }
+    }
+  }
+}

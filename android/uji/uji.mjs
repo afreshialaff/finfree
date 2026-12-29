@@ -1,6 +1,8 @@
 // Menguji APK di emulator lewat adb dan DevTools WebView. Notifikasi dikirim oleh com.android.shell.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import Sinkron from '../../sinkron.js';
+import { tiruan } from './firebase-tiruan.mjs';
 const [debugApk, releaseApk, lamaApk] = process.argv.slice(2), PKG = 'id.finfree.app';
 const W = ms => new Promise(r => setTimeout(r, ms));
 const adb = (...a) => execFileSync('adb', a, { maxBuffer: 5e7 });
@@ -53,7 +55,7 @@ cek('gambar dan font lokal termuat', await J(`await document.fonts.ready;return 
 shot('1-sambutan');
 await J(`q('#w-name').value='Uji';q('#w-bank').value='1000000';q('#w-cash').value='100000';q('#start .primary').click();await W(600)`);
 cek('beranda terbuka', await J(`return !!q('.hero')`));
-cek('izin internet tidak ada', !/android\.permission\.INTERNET/.test(sh(`dumpsys package ${PKG}`)));
+cek('alamat selain Firebase ditolak', await J(`const f=u=>fetch(u,{mode:'cors'}).then(r=>r.status,()=>0);const a=await Promise.all(['https://example.com/','https://contoh.firebaseio.com/lain.json','https://firebaseio.com.example.com/r/'+'a'.repeat(64)+'.json'].map(f));return a.every(s=>s===0||s===404)`));
 cek('daftar aplikasi HP terbaca', (await J(`return JSON.parse(FinFreeAndroid.apps()).length`)) > 2);
 cek('izin notifikasi awalnya mati', (await J(`return FinFreeAndroid.allowed()`)) === false);
 sh(`cmd notification allow_listener ${PKG}/${PKG}.NotifService`); await W(2500);
@@ -113,6 +115,24 @@ await J(`q('[data-act=update]').click()`); await W(3500);
 const depan = sh('dumpsys activity activities | grep -m3 -i resumed'); shot('9-browser');
 cek('Cek pembaruan membuka aplikasi lain', !depan.includes(PKG), depan);
 });
+
+// Catatan bersama: emulator jadi HP 1, skrip ini jadi HP 2 lewat Firebase tiruan
+const fb = tiruan(8099);
+await tahan(async () => {
+  adb('reverse', 'tcp:8099', 'tcp:8099'); start(); await W(800);
+  await J(`if(!G().sync){location.hash='#/bersama';await W(700);q('#k-host').value='127.0.0.1:8099';q('#buatsama button').click()}`);
+  cek('catatan bersama dibuat di Android', await until(() => J(`return !!G().sync&&!Object.keys(G().sync.kirim).length`)), await J(`return q('main').textContent.slice(0,400)`));
+  const s = await J(`return {rahasia:G().sync.rahasia}`), K = await Sinkron.kunciDari(s.rahasia), baca = async () => (await Promise.all(Object.entries(fb.db[K.ruang] || {}).map(([n, c]) => Sinkron.buka(K, n, c)))).filter(Boolean);
+  const semua = await baca();
+  cek('HP 2 membaca catatan HP 1', semua.some(x => x[0][0] === 'x' && x[2] && x[2].amt === 25000), semua.length);
+  cek('server hanya menyimpan teks acak', !/Kedai|Senja|Rekening|25000/.test(JSON.stringify(fb.db)));
+  const w = semua.find(x => x[0][0] === 'w')[2].id, t = { id: 'hpdua', type: 'out', amt: 77000, disc: 0, cat: 'makan', wallet: w, to: null, note: 'Dari HP dua', date: '2026-12-29', at: '2026-12-29', time: '10:00' };
+  const [n, c] = await Sinkron.tutup(K, 'x:hpdua', Date.now(), t);
+  await fetch(`http://127.0.0.1:8099/r/${K.ruang}.json`, { method: 'PATCH', body: JSON.stringify({ [n]: c }) });
+  cek('catatan HP 2 muncul di Android', await until(() => J(`return G().tx.some(t=>t.id==='hpdua'&&t.amt===77000)`)));
+  await J(`location.hash='#/bersama';await W(1200)`); shot('15-bersama');
+});
+fb.tutup();
 
 // Tombol tambah harus bebas dari bilah sistem
 await tahan(async () => { start(); await W(500); await J(`location.hash='#/notif';await W(700)`); }); shot('6-notifikasi');

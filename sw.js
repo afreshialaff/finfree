@@ -1,10 +1,10 @@
 // Ambil versi terbaru dulu; pakai salinan tersimpan saat offline.
-const C = 'finfree-9';
-const FILES = ['./', 'index.html', 'style.css', 'parser.js', 'app.js', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'ikon-samudra.webp', 'ikon-senja.webp', 'ikon-kopi.webp', 'ikon-hutan.webp', 'ikon-bara.webp', 'ikon-persik.webp', 'kucing-senang.webp', 'kucing-bangga.webp', 'kucing-ngantuk.webp', 'kucing-cemas.webp', 'manifest.webmanifest'];
+const C = 'finfree-10';
+const FILES = ['./', 'index.html', 'style.css', 'parser.js', 'sinkron.js', 'app.js', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'ikon-samudra.webp', 'ikon-senja.webp', 'ikon-kopi.webp', 'ikon-hutan.webp', 'ikon-bara.webp', 'ikon-persik.webp', 'kucing-senang.webp', 'kucing-bangga.webp', 'kucing-ngantuk.webp', 'kucing-cemas.webp', 'manifest.webmanifest'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || !e.request.url.startsWith('http')) return;
+  if (e.request.method !== 'GET' || !e.request.url.startsWith('http') || new URL(e.request.url).pathname.startsWith('/r/')) return; // /r/ = Catatan bersama, jangan disimpan
   e.respondWith(fetch(e.request).then(r => {
     if (r.ok || r.type === 'opaque') { const copy = r.clone(); caches.open(C).then(c => c.put(e.request, copy)); }
     return r;

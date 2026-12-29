@@ -136,7 +136,16 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Semua halaman dilayani dari dalam APK; alamat lain ditolak. */
+    /** Satu-satunya tujuan internet: Catatan bersama di Firebase Realtime Database. Isinya sudah dikunci oleh sinkron.js. */
+    private boolean firebase(Uri u) {
+        String host = u.getHost(), path = u.getPath();
+        if (host == null || path == null || !path.matches("/r/[0-9a-f]{64}\\.json")) return false;
+        boolean debug = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        if (debug && "127.0.0.1".equals(host)) return true; // server tiruan saat diuji
+        return "https".equals(u.getScheme()) && (host.endsWith(".firebasedatabase.app") || host.endsWith(".firebaseio.com"));
+    }
+
+    /** Semua halaman dilayani dari dalam APK; selain Catatan bersama, alamat lain ditolak. */
     private class Client extends WebViewClient {
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {
@@ -152,6 +161,7 @@ public class MainActivity extends Activity {
                     // jatuh ke 404 di bawah
                 }
             }
+            if (firebase(u)) return null;
             return new WebResourceResponse("text/plain", "utf-8", 404, "Tidak ada", null, new ByteArrayInputStream(new byte[0]));
         }
 
@@ -236,7 +246,7 @@ public class MainActivity extends Activity {
             }
         }
 
-        /** Dibuka oleh browser, karena aplikasi ini tidak punya izin internet. */
+        /** Dibuka oleh browser, karena aplikasi ini hanya boleh menghubungi Firebase. */
         @JavascriptInterface
         public void openUpdate() {
             open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/afreshialaff/finfree/releases/latest")));

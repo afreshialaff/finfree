@@ -229,6 +229,7 @@ nav.tabs a[aria-current] .ic { fill: currentColor; fill-opacity: .28; }
 .pad { display: grid; grid-template-columns: repeat(3, 76px); gap: 10px 18px; } .pad button { height: 64px; border-radius: 22px; background: var(--utama-2); font: 600 1.5rem var(--display); } .pad .teks { background: none; font: 600 .9375rem var(--body); } .pad button:active { transform: scale(.95); } #lock :focus-visible { outline-color: var(--on-utama); }
 body.locked #app, body.locked #toast, body.locked #party { visibility: hidden; }
 
+.kode { width: 100%; border: 1px solid var(--ctl); border-radius: 14px; background: var(--card); padding: 10px 14px; font: 500 1rem/1.5 ui-monospace, Consolas, monospace; color: inherit; word-break: break-all; resize: none; }
 /* WebView dan browser lama (Chromium sebelum 87): belum mengenal gap pada flex, grid pada tombol, clamp/max, dan clip-path path().
    Hanya aktif di mesin lama; mesin baru melewati seluruh blok ini. */
 @supports not (inset: 0) {

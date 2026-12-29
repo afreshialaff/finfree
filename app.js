@@ -43,7 +43,7 @@
   const KAT = { makan: 'bata', harian: 'zaitun', transport: 'langit', tagihan: 'kabut', gaya: 'mawar', hiburan: 'marun', kesehatan: 'hutan', pendidikan: 'malam', sosial: 'kopi', lain: 'arang' };
   const warna = x => x.color || (TEBAK.find(([re]) => re.test(x.name)) || [])[1] || (x.kind ? { bank: 'laut', ewallet: 'langit', cash: 'zaitun' }[x.kind] : KAT[x.cat]);
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const fresh = () => ({ v: 1, name: '', theme: 'auto', hide: false, wallets: [], tx: [], budgets: {}, goals: [], dismiss: '', inbox: [], apps: {}, bills: [], nuansa: 'samudra', pin: null });
+  const fresh = () => ({ v: 1, name: '', theme: 'auto', hide: false, wallets: [], tx: [], budgets: {}, goals: [], dismiss: '', inbox: [], apps: {}, bills: [], nuansa: 'samudra', pin: null, sync: null });
   let S = load();
   function load() {
     try { const d = JSON.parse((BR && BR.loadState()) || localStorage.getItem(KEY)); if (valid(d)) return tidy({ ...fresh(), ...d }); } catch (e) { /* data rusak atau penyimpanan diblokir: mulai kosong */ }
@@ -57,6 +57,8 @@
     d.wallets.concat(d.bills).forEach(x => { if (x.color && !WARNA[x.color]) delete x.color; });
     if (!NUANSA[d.nuansa]) d.nuansa = 'samudra';
     if (!d.pin || !/^[0-9a-f]{64}$/.test(d.pin.hash) || !/^[0-9a-f]+$/.test(d.pin.salt)) d.pin = null;
+    const y = d.sync; // sambungan yang rusak lebih baik diputus daripada dipakai
+    if (!y || !Sinkron.bacaKode(`${y.rahasia}@${y.host}`) || !y.base || typeof y.base !== 'object' || !y.kirim || typeof y.kirim !== 'object') d.sync = null;
     if (!d.apps || typeof d.apps !== 'object' || Array.isArray(d.apps)) d.apps = {};
     return d;
   }
@@ -70,6 +72,10 @@
         && (t.type !== 'move' || d.wallets.some(w => w.id === t.to)) && (!['save', 'take'].includes(t.type) || d.goals.some(g => g.id === t.goal)));
   }
   function save() {
+    if (S.sync) Sinkron.tandai(S, Date.now());
+    const ok = tulis(); if (S.sync) setTimeout(bersama.kirimkan, 0); return ok;
+  }
+  function tulis() {
     try {
       const text = JSON.stringify(S);
       if (BR && !BR.saveState(text)) throw new Error('disk'); // WebView menunda tulis ke disk, jadi Android menulisnya langsung
@@ -148,11 +154,11 @@
   /* ---------- Halaman ---------- */
   function welcome() {
     return `<main class="welcome"><div class="band">${cat('senang')}<h1 tabindex="-1">Uangnya habis ke mana? Biar si meong yang ingat.</h1></div>
-      <p class="muted">Tulis, ucapkan, atau foto struknya. Semua catatan tersimpan di perangkat ini, tanpa akun.</p>
+      <p class="muted">Tulis, ucapkan, atau foto struknya. Catatan tersimpan di perangkat ini, tanpa akun.</p>
       <form id="start" class="stack" novalidate><div class="field"><label for="w-name">Nama panggilan</label><input id="w-name" autocomplete="given-name" maxlength="30" placeholder="Nama Anda"></div>
       <div class="field"><label for="w-bank">Saldo rekening sekarang (Rp)</label><input id="w-bank" data-money inputmode="numeric" placeholder="0"></div>
       <div class="field"><label for="w-cash">Uang tunai di dompet (Rp)</label><input id="w-cash" data-money inputmode="numeric" placeholder="0"></div>
-      <button class="btn primary wide">Buka catatan saya</button><button type="button" class="btn wide" data-act="demo">Lihat dengan data contoh</button></form></main>`;
+      <button class="btn primary wide">Buka catatan saya</button><button type="button" class="btn wide" data-act="demo">Lihat dengan data contoh</button><a class="btn wide" href="#/bersama">Gabung catatan bersama</a></form></main>`;
   }
 
   function home() {
@@ -433,10 +439,71 @@
       <div><p class="flabel" style="margin-bottom:6px">Tampilan</p><div class="seg" role="group" aria-label="Tampilan">${[['auto', 'Ikut perangkat'], ['light', 'Terang'], ['dark', 'Gelap']].map(([k, n]) => `<button data-act="theme" data-v="${k}" aria-pressed="${S.theme === k}">${n}</button>`).join('')}</div></div></section>
       <section class="card"><button class="saklar" role="switch" aria-checked="${!!S.pin}" data-act="pin">${i3('kunci')}<span><b>Kunci PIN</b><small>Diminta saat FinFree dibuka</small></span><i></i></button>
       <button class="saklar" role="switch" aria-checked="${S.hide}" data-act="sembunyi">${i3('cash')}<span><b>Sembunyikan saldo</b><small>Nominal diganti titik di layar utama</small></span><i></i></button></section>
+      <a class="card between" style="text-decoration:none;align-items:center" href="#/bersama"><span><b>Catatan bersama</b><br><span class="small muted">${S.sync ? 'Aktif di HP ini' : 'Satu catatan untuk dua HP'}</span></span>${ic('next')}</a>
       <section class="card stack"><div><h2>Cadangan data</h2><p class="small muted" style="margin-top:6px">${BR ? 'Catatan hanya ada di HP ini. Menghapus aplikasi ikut menghapusnya' : 'Catatan hanya ada di browser ini. Menghapus data browser ikut menghapusnya'}, jadi unduh cadangan secara berkala.</p></div><div class="row"><button class="btn primary" data-act="backup">Unduh cadangan</button><button class="btn" data-act="restore">Pulihkan</button></div></section>
       ${BR ? '<a class="card between" style="text-decoration:none;align-items:center" href="#/notif"><span><b>Catat dari notifikasi</b><br><span class="small muted">Pilih bank dan e-wallet yang dibaca</span></span>' + ic('next') + '</a>' : ''}
       ${BR && BR.version ? `<section class="card stack" style="gap:12px"><div><h2>Pembaruan</h2><p class="small muted" style="margin-top:6px">Versi terpasang: <b>${esc(BR.version())}</b>. Tombol ini membuka halaman unduhan di browser. Kalau nomor di sana lebih baru, unduh finfree.apk lalu ketuk Perbarui. Jangan hapus aplikasi ini, supaya catatan tetap ada.</p></div><button class="btn primary" data-act="update">Cek pembaruan</button></section>` : ''}
-      <section class="card stack"><h2>Privasi</h2><p class="small muted">${BR ? 'Aplikasi ini tidak punya izin internet. Struk dan notifikasi dibaca di HP ini, dan foto struk tidak disimpan. Fitur bicara memakai pengenal suara bawaan HP, yang bisa memakai internet sendiri.' : 'Struk dibaca di perangkat ini dan fotonya tidak disimpan. Mesin pembacanya diunduh dari internet saat pertama dipakai. Fitur bicara memakai layanan pengenal suara bawaan browser, yang bisa mengirim rekaman ke server pembuat browser.'}</p><button class="btn danger" data-act="wipe">Hapus semua data</button></section></main>`;
+      <section class="card stack"><h2>Privasi</h2><p class="small muted">${BR ? 'Internet hanya dipakai untuk Catatan bersama, dan hanya ke Firebase. Isinya dikunci di HP ini sebelum dikirim. Tanpa Catatan bersama, tidak ada data yang keluar. Struk dan notifikasi dibaca di HP ini, dan foto struk tidak disimpan. Fitur bicara memakai pengenal suara bawaan HP, yang bisa memakai internet sendiri.' : 'Struk dibaca di perangkat ini dan fotonya tidak disimpan. Mesin pembacanya diunduh dari internet saat pertama dipakai. Fitur bicara memakai layanan pengenal suara bawaan browser, yang bisa mengirim rekaman ke server pembuat browser.'}</p><button class="btn danger" data-act="wipe">Hapus semua data</button></section></main>`;
+  }
+
+
+  /* ---------- Catatan bersama ---------- */
+  function cekButir(j, v) { // isi dari HP lain diperiksa seperti cadangan
+    const num = n => typeof n === 'number' && isFinite(n), str = s => typeof s === 'string', id = s => str(s) && /^[\w-]+$/.test(s), day = s => str(s) && /^\d{4}-\d\d-\d\d$/.test(s), ym = s => str(s) && /^\d{4}-\d\d$/.test(s);
+    if (j === 'u') return !!OUT[v[0]] && num(v[1]);
+    if (!v || typeof v !== 'object' || !id(v.id) || (v.color !== undefined && !str(v.color))) return false;
+    if (j === 'w') return str(v.name) && !!KINDS[v.kind] && num(v.init);
+    if (j === 'g') return str(v.name) && num(v.target);
+    if (j === 'b') return str(v.name) && v.amt > 0 && !!OUT[v.cat] && v.day >= 1 && v.day <= 31 && ym(v.from) && (v.paid === '' || ym(v.paid)) && id(v.wallet);
+    return ['out', 'in', 'move', 'save', 'take'].includes(v.type) && num(v.amt) && day(v.date) && day(v.at) && str(v.note) && id(v.wallet) && (v.type !== 'move' || id(v.to)) && (!['save', 'take'].includes(v.type) || id(v.goal)) && (v.cat == null || /^\w*$/.test(v.cat)) && (v.time == null || /^[\d:.]*$/.test(v.time));
+  }
+  let tundaGambar = 0;
+  const bersama = Sinkron.mesin({
+    ambil: () => S, cek: cekButir,
+    simpan() { Object.values(S.apps).forEach(a => { if (!wal(a.wallet)) a.wallet = S.wallets[0].id; }); tulis(); },
+    berubah() { // jangan mengganggu orang yang sedang mengisi formulir atau dialog
+      clearTimeout(tundaGambar); if (F || $('#dlg').open) { tundaGambar = setTimeout(bersama_gambar, 1500); return; }
+      const y = scrollY; render(); scrollTo(0, y);
+    },
+    status() { const el = $('#sync-st'); if (el) el.innerHTML = statusBersama(); }
+  });
+  const bersama_gambar = () => { if ($('#dlg').open) { tundaGambar = setTimeout(bersama_gambar, 1500); return; } if (!F) { const y = scrollY; render(); scrollTo(0, y); } };
+  function statusBersama() {
+    const n = S.sync ? Object.keys(S.sync.kirim).length : 0;
+    return ({ nyala: ['good', n ? 'Mengirim perubahan...' : 'Tersambung. Semua perubahan sudah terkirim.'], menyambung: ['muted', 'Menyambungkan...'], putus: ['warn', `Belum tersambung. ${n ? n + ' perubahan menunggu dikirim, ' : ''}Anda tetap bisa mencatat.`.replace(', Anda', ', dan Anda')], ditolak: ['warn', 'Ditolak oleh Firebase. Periksa aturan (Rules) di Realtime Database.'], mati: ['muted', 'Berhenti sementara.'] }[bersama.status] || ['', '']).map((x, i) => i ? x + '</span>' : `<span class="${x}">`).join('');
+  }
+  let lihatKode = false;
+  function bersamaPage() {
+    const back = S.wallets.length ? '#/profil' : '#/';
+    if (S.sync) return `<main>${top('Catatan bersama', back)}<section class="card stack"><div><h2>Status</h2><p id="sync-st" role="status" style="margin-top:6px">${statusBersama()}</p></div></section>
+      <section class="card stack"><div><h2>Kode undangan</h2><p class="small muted" style="margin-top:6px">Masukkan kode ini di HP kedua. Siapa pun yang punya kode bisa membaca dan mengubah catatan, jadi berikan hanya kepada orang yang Anda percaya.</p></div>
+      ${lihatKode ? `<textarea id="kode" class="kode" readonly rows="4" aria-label="Kode undangan">${esc(Sinkron.tulisKode(S.sync))}</textarea><div class="row"><button class="btn primary" data-act="salinkode">Salin kode</button><button class="btn" data-act="lihatkode">Sembunyikan</button></div>` : '<button class="btn primary" data-act="lihatkode">Tampilkan kode</button>'}</section>
+      <section class="card stack"><div><h2>Yang ikut dibagi</h2><p class="small muted" style="margin-top:6px">Kartu, transaksi, anggaran, target, dan tagihan. Nama, nuansa, PIN, pilihan aplikasi, dan notifikasi yang belum dicek tetap di HP masing-masing.</p></div><button class="btn danger" data-act="putuskan">Putuskan HP ini</button></section></main>`;
+    return `<main>${top('Catatan bersama', back)}<section class="card stack"><form id="ikut" class="stack" novalidate><div><h2>Gabung dengan kode</h2><p class="small muted" style="margin-top:6px">Untuk HP kedua. ${S.wallets.length ? 'Catatan yang ada di HP ini akan diganti dengan catatan bersama.' : 'Catatan bersama akan langsung muncul di sini.'}</p></div>
+      <div class="field"><label for="k-kode">Kode undangan</label><textarea id="k-kode" class="kode" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></div><p class="err" role="alert"></p><button class="btn primary">Gabung</button></form></section>
+      ${S.wallets.length ? `<section class="card stack"><form id="buatsama" class="stack" novalidate><div><h2>Buat catatan bersama</h2><p class="small muted" style="margin-top:6px">Untuk HP pertama. Catatan di HP ini dikunci dulu, lalu disimpan di Firebase milik Anda. Google hanya melihat teks acak.</p></div>
+      <div class="field"><label for="k-host">Alamat Realtime Database</label><input id="k-host" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://nama-default-rtdb.asia-southeast1.firebasedatabase.app"></div><p class="err" role="alert"></p><button class="btn">Buat dan sambungkan</button></form></section>` : ''}</main>`;
+  }
+  const galatSinkron = e => e && (e.kode === 401 || e.kode === 403) ? 'Firebase menolak. Tempelkan aturan (Rules) dari panduan, lalu tekan Publish.' : e && e.kode === 404 ? 'Alamat database tidak ditemukan. Salin lagi dari Firebase.' : 'Tidak bisa tersambung. Periksa internet dan alamatnya.';
+  async function kirimForm(form, kerja) {
+    const b = form.querySelector('button'), err = form.querySelector('.err'), t = b.textContent; if (b.disabled) return;
+    err.textContent = ''; b.disabled = true; b.textContent = 'Menyambungkan...';
+    try { const m = await kerja(); if (m) err.textContent = m; } catch (e) { err.textContent = galatSinkron(e); }
+    b.disabled = false; b.textContent = t;
+  }
+  const adaKripto = () => !!(window.crypto && crypto.subtle);
+  function formBersama(form) {
+    if (!adaKripto()) { form.querySelector('.err').textContent = 'Fitur ini butuh alamat https.'; return; }
+    if (form.id === 'buatsama') return kirimForm(form, async () => {
+      const host = Sinkron.alamat($('#k-host').value); if (!host) return 'Alamatnya belum benar. Harus berakhiran firebasedatabase.app atau firebaseio.com.';
+      await bersama.buat(host); lihatKode = true; render(true); toast('Catatan bersama siap');
+    });
+    kirimForm(form, async () => {
+      const k = Sinkron.bacaKode($('#k-kode').value); if (!k) return 'Kode belum lengkap. Salin seluruhnya, termasuk bagian setelah tanda @.';
+      const gabung = async () => { if (!await bersama.ikut(k)) return 'Kode tidak ditemukan. Minta kode terbaru dari HP pertama.'; keep(); lihatKode = false; go('#/'); toast('Tersambung ke catatan bersama'); };
+      if (!S.tx.length) return gabung();
+      ask({ title: 'Ganti catatan di HP ini?', text: `${S.tx.length} transaksi di HP ini akan diganti dengan catatan bersama. Unduh cadangan dulu kalau masih perlu.`, ok: 'Ganti dan gabung', danger: true, onOk() { kirimForm(form, gabung); } });
+    });
   }
 
   /* ---------- Router ---------- */
@@ -445,6 +512,7 @@
     stopMic();
     const [, page = '', arg = ''] = (location.hash || '#/').split('/');
     const app = $('#app');
+    if (!S.wallets.length && page === 'bersama') { document.body.classList.remove('app', 'fill'); app.innerHTML = bersamaPage(); return; }
     if (!S.wallets.length) { document.body.classList.remove('app', 'fill'); app.innerHTML = welcome(); return; }
     document.body.classList.add('app');
     document.body.classList.toggle('fill', page === 'catat' || page === 'ubah' || (page === 'cek' && !!arg));
@@ -461,9 +529,9 @@
       if (!x) { location.replace('#/cek'); return; }
       if (!F || F.inbox !== arg) F = { text: '', items: [{ ...blank(), ...fixed(x), alts: [], touched: {} }], i: 0, inbox: arg };
       view = `<main>${top('Cek transaksi', '#/cek')}<p class="note small"><b>${esc(x.app)}</b><br>${esc(x.raw)}</p><form id="form" class="stack" novalidate>${formView()}</form></main>`;
-    } else view = ({ '': home, cek: inboxPage, notif: notifPage, rencana: plan, dompet: walletsPage, tagihan: billsPage, insight, riwayat: history_, voucher, streak: streakPage, profil: profile }[page] || home)();
+    } else view = ({ '': home, cek: inboxPage, notif: notifPage, rencana: plan, dompet: walletsPage, tagihan: billsPage, insight, riwayat: history_, voucher, streak: streakPage, profil: profile, bersama: bersamaPage }[page] || home)();
     if (page !== 'catat' && page !== 'ubah' && !(page === 'cek' && arg)) F = null;
-    const on = { tagihan: 'dompet', riwayat: 'insight', voucher: 'insight', ubah: 'insight', streak: '', cek: '', notif: 'x', profil: 'x' }[page];
+    const on = { tagihan: 'dompet', riwayat: 'insight', voucher: 'insight', ubah: 'insight', streak: '', cek: '', notif: 'x', profil: 'x', bersama: 'x' }[page];
     app.innerHTML = view + `<nav class="tabs" aria-label="Utama">${TABS.map(([h, i, n]) => `<a href="${h}" class="${i === 'plus' ? 'main' : ''}" ${h === '#/' + (on === undefined ? page : on) ? 'aria-current="page"' : ''}>${ic(i)}<span>${n}</span></a>`).join('')}</nav>`;
     if (focus) { scrollTo(0, 0); const h = $('h1'); if (h) h.focus({ preventScroll: true }); }
   }
@@ -587,7 +655,7 @@
   async function tekan(k) {
     if (!K || K.busy) return;
     if (k === 'batal') { tutup(); return; }
-    if (k === 'lupa') { return ask({ title: 'Lupa PIN?', text: 'PIN tidak bisa dilihat lagi. Satu-satunya cara masuk adalah menghapus semua data di perangkat ini, lalu memulihkan cadangan kalau ada.', ok: 'Hapus semua data', danger: true, onOk() { S = { ...fresh(), theme: S.theme, nuansa: S.nuansa }; save(); syncApps(); tutup(); go('#/'); } }); }
+    if (k === 'lupa') { return ask({ title: 'Lupa PIN?', text: 'PIN tidak bisa dilihat lagi. Satu-satunya cara masuk adalah menghapus semua data di perangkat ini, lalu memulihkan cadangan kalau ada.', ok: 'Hapus semua data', danger: true, onOk() { S = { ...fresh(), theme: S.theme, nuansa: S.nuansa }; bersama.putus(); save(); syncApps(); tutup(); go('#/'); } }); }
     if (k === 'hapus') { K.pin = K.pin.slice(0, -1); return paintLock(); }
     if (Date.now() < tunggu) return paintLock(`Terlalu banyak salah. Coba lagi ${Math.ceil((tunggu - Date.now()) / 1000)} detik lagi.`);
     K.pin += k; paintLock(); const f = $(`[data-pin="${k}"]`); if (f) f.focus({ preventScroll: true });
@@ -691,8 +759,8 @@
     budget(b) { editBudget(b.dataset.cat); }, goal(b) { editGoal(b.dataset.id); }, nabung(b) { moveGoal(b.dataset.id, 'save'); }, ambil(b) { moveGoal(b.dataset.id, 'take'); }, wallet(b) { editWallet(b.dataset.id); },
     month(b) { M = shiftMonth(M, +b.dataset.n); render(); const x = $(`[data-act=month][data-n="${b.dataset.n}"]`); if (x) x.focus(); }, ftype(b) { filter.type = b.dataset.v; render(); $(`[data-act=ftype][data-v="${filter.type}"]`).focus(); }, clearq() { filter = { type: '', q: '' }; render(); }, csv,
     theme(b) { S.theme = b.dataset.v; save(); theme(); render(); $(`[data-act=theme][data-v="${S.theme}"]`).focus(); },
-    backup() { download(`cadangan-finfree-${today()}.json`, JSON.stringify({ ...S, inbox: [], apps: {}, pin: null }), 'application/json'); BR || toast('Cadangan diunduh'); }, restore() { $('#restore').value = ''; $('#restore').click(); },
-    wipe() { ask({ title: 'Hapus semua data?', text: `${S.tx.length} transaksi, dompet, anggaran, dan target akan hilang dan tidak bisa dikembalikan.`, ok: 'Hapus semua', danger: true, onOk() { S = { ...fresh(), theme: S.theme, nuansa: S.nuansa }; save(); syncApps(); go('#/'); } }); },
+    backup() { download(`cadangan-finfree-${today()}.json`, JSON.stringify({ ...S, inbox: [], apps: {}, pin: null, sync: null }), 'application/json'); BR || toast('Cadangan diunduh'); }, restore() { if (S.sync) return toast('Putuskan Catatan bersama dulu, supaya cadangan tidak menimpa HP lain.'); $('#restore').value = ''; $('#restore').click(); },
+    wipe() { ask({ title: 'Hapus semua data?', text: `${S.tx.length} transaksi, dompet, anggaran, dan target akan hilang dan tidak bisa dikembalikan.${S.sync ? ' HP lain di Catatan bersama tidak terpengaruh.' : ''}`, ok: 'Hapus semua', danger: true, onOk() { S = { ...fresh(), theme: S.theme, nuansa: S.nuansa }; bersama.putus(); save(); syncApps(); go('#/'); } }); },
     take(b) { takeInbox(S.inbox.filter(x => x.id === b.dataset.id)); }, takeall() { takeInbox(S.inbox.filter(x => x.sure && !twin(x))); },
     skip(b) { const x = S.inbox.find(y => y.id === b.dataset.id); S.inbox = S.inbox.filter(y => y !== x); save(); render(); toast('Notifikasi diabaikan', () => { S.inbox.push(x); save(); render(); }); },
     buka(b) { const { jenis, id } = b.dataset; buka[jenis] = id; const y = scrollY; render(); scrollTo(0, y); $(`[data-act=buka][data-id="${id}"]`).focus({ preventScroll: true }); },
@@ -700,6 +768,9 @@
     bill(b) { editBill(b.dataset.id); }, bayar(b) { payBill(b.dataset.id); },
     nuansa(b) { S.nuansa = b.dataset.v; save(); theme(); render(); $(`[data-act=nuansa][data-v="${S.nuansa}"]`).focus(); },
     sembunyi() { S.hide = !S.hide; save(); render(); $('[data-act=sembunyi]').focus(); }, pin() { kunci(S.pin ? 'lepas' : 'buat'); },
+    lihatkode() { lihatKode = !lihatKode; render(); },
+    salinkode() { const t = $('#kode'); t.focus(); t.select(); const cara = () => { try { return document.execCommand('copy'); } catch (e) { return false; } }; const beri = ok => toast(ok ? 'Kode disalin' : 'Tekan lama kodenya untuk menyalin.'); if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(() => beri(true), () => beri(cara())); else beri(cara()); },
+    putuskan() { ask({ title: 'Putuskan HP ini?', text: 'Catatan terakhir tetap ada di HP ini, tetapi tidak lagi mengikuti HP lain. Untuk tersambung lagi Anda perlu kodenya.', ok: 'Putuskan', danger: true, onOk() { S.sync = null; bersama.putus(); lihatKode = false; save(); render(true); toast('HP ini sudah diputus'); } }); },
     access() { BR.openAccess(); }, update() { BR.openUpdate(); }, appinfo() { BR.openAppInfo(); }, allapps() { allApps = !allApps; render(); }
   };
   document.addEventListener('click', e => {
@@ -728,6 +799,7 @@
   });
   document.addEventListener('keydown', e => { if (e.target.id === 'say' && e.key === 'Enter') { e.preventDefault(); if (F.items.every(x => x.amt > 0)) submitForm(); else $('#f-amt').focus(); } if (e.key === 'Escape') $('#party').hidden = true; });
   document.addEventListener('submit', e => {
+    if (e.target.id === 'ikut' || e.target.id === 'buatsama') { e.preventDefault(); formBersama(e.target); }
     if (e.target.id === 'form') { e.preventDefault(); submitForm(); }
     if (e.target.id === 'start') {
       e.preventDefault(); S.name = $('#w-name').value.trim();
@@ -761,11 +833,15 @@
   window.onFinFreeResume = () => { const n = pull(); if (!F && !$('#dlg').open && (n || location.hash === '#/notif')) render(); };
   window.addEventListener('hashchange', () => render(true));
   // tab lain mengubah data: ikuti, kecuali sedang mengisi formulir
-  window.addEventListener('storage', e => { if (e.key === KEY) { S = load(); if (!F) render(); } });
+  window.addEventListener('storage', e => { if (e.key === KEY) { const lama = S.sync && S.sync.rahasia; S = load(); if (lama !== (S.sync && S.sync.rahasia)) bersama.sambung(); if (!F) render(); } });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
   if (!BR && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (S.wallets.length) keep();
   syncApps(); pull();
   theme(); render(true);
   if (S.pin) kunci('buka');
+  // sambungan ditutup saat aplikasi di latar, supaya hemat baterai dan kuota
+  const sambungkan = () => { if (S.sync && !document.hidden) bersama.sambung(); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) bersama.jeda(); else sambungkan(); });
+  window.addEventListener('online', sambungkan); sambungkan();
 })();
