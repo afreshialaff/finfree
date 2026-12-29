@@ -21,6 +21,8 @@ async function connect() {
   if (!page) throw new Error('WebView tidak bisa dihubungi');
   ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && wait[m.id]) { wait[m.id](m); delete wait[m.id]; } };
+  // WebView yang mati membuat jawaban tidak pernah datang: gagalkan dengan sebabnya, jangan menggantung
+  ws.onclose = () => { const g = Object.keys(wait); if (!g.length) return; console.log('DevTools terputus. pid:', sh(`pidof ${PKG} || true`), '\n' + sh(`logcat -d -v brief | grep -iE "${PKG}|chromium|lowmemory|lmkd|crash|died" | tail -40 || true`).slice(-6000)); g.forEach(k => { wait[k]({ result: { exceptionDetails: { exception: { description: 'DevTools terputus' } } } }); delete wait[k]; }); };
 }
 const J = async x => {
   const m = await new Promise(r => { wait[++n] = r; ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: `(async()=>{const W=m=>new Promise(r=>setTimeout(r,m)),q=s=>document.querySelector(s),G=()=>JSON.parse(FinFreeAndroid.loadState());${x}})()`, awaitPromise: true, returnByValue: true } })); });
@@ -65,8 +67,8 @@ cek('dua transaksi tersimpan dan antrean kosong', await J(`return G().tx.length=
 // Tagihan, nuansa, dan kunci PIN
 await J(`location.hash='#/tagihan';await W(500);q('main [data-act=bill]').click();await W(300);q('#d-name').value='Listrik';q('#d-amt').value='450.000';q('#dlg form .primary').click();await W(500)`);
 cek('tagihan tersimpan dengan hitung mundur', await J(`const b=G().bills;return b.length===1&&b[0].amt===450000&&!!q('.lembar .pill').textContent`)); shot('11-tagihan');
-await J(`location.hash='#/dompet';await W(500)`); shot('12-kartu');
-await J(`location.hash='#/profil';await W(500);q('[data-act=nuansa][data-v=hutan]').click();await W(500)`); shot('13-pengaturan');
+await J(`location.hash='#/dompet';await W(1500)`); shot('12-kartu');
+await J(`location.hash='#/profil';await W(500);q('[data-act=nuansa][data-v=hutan]').click();await W(4500)`); shot('13-pengaturan');
 const PIN = `const pin=async s=>{for(const c of s){q('[data-pin="'+c+'"]').click();await W(250)}await W(400)};`;
 await J(PIN + `q('[data-act=pin]').click();await W(300);await pin('2580');await pin('2580')`);
 cek('kunci PIN tersimpan tanpa angka aslinya', await J(`const p=G().pin;return !!p&&p.hash.length===64&&!JSON.stringify(p).includes('"2580"')`));
@@ -112,6 +114,7 @@ const ketuk = async teks => until(async () => {
 cek('versi lama bisa diisi', await ketuk('Buka catatan saya')); await W(1500);
 sh(`cmd notification allow_listener ${PKG}/${PKG}.NotifService`);
 adb('root'); await W(2500); adb('wait-for-device');
+await until(() => sh(`dumpsys package ${PKG}`).includes('versionCode='), 60000); // layanan paket kadang belum siap setelah adb root
 const catatan = () => sh(`cat /data/data/${PKG}/files/catatan.json`), kode = () => +sh(`dumpsys package ${PKG} | grep -m1 versionCode`).match(/versionCode=(\d+)/)[1];
 const isi = await until(catatan), k1 = kode();
 adb('install', '-r', releaseApk); const k2 = kode();

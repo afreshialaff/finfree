@@ -228,3 +228,18 @@ nav.tabs a[aria-current] .ic { fill: currentColor; fill-opacity: .28; }
 #lock .cat { width: min(170px, 24vh); } .titik { display: flex; gap: 14px; padding: 8px; } .titik i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--on-utama); } .titik .on { background: var(--aksen); border-color: var(--aksen); } .lmsg { min-height: 1.5em; font-weight: 600; text-align: center; }
 .pad { display: grid; grid-template-columns: repeat(3, 76px); gap: 10px 18px; } .pad button { height: 64px; border-radius: 22px; background: var(--utama-2); font: 600 1.5rem var(--display); } .pad .teks { background: none; font: 600 .9375rem var(--body); } .pad button:active { transform: scale(.95); } #lock :focus-visible { outline-color: var(--on-utama); }
 body.locked #app, body.locked #toast, body.locked #party { visibility: hidden; }
+
+/* WebView dan browser lama (Chromium sebelum 87): belum mengenal gap pada flex, grid pada tombol, clamp/max, dan clip-path path().
+   Hanya aktif di mesin lama; mesin baru melewati seluruh blok ini. */
+@supports not (inset: 0) {
+  main { padding: 16px 18px 124px; }
+  .hero::before, .hero::after { clip-path: polygon(14% 4%, 26% 0, 97% 100%, 0 100%); }
+  .hero .num.big { font-size: 2.4rem; } .welcome .band h1 { font-size: 1.75rem; } .band > div { padding-right: 104px; } .band > nav.seg, .band > .top { padding-right: 0; }
+  .top > * + *, .head > * + *, .between > * + *, .dayhead > * + *, .pick > * + *, .hi > * + * { margin-left: 12px; }
+  .btn > * + *, .chip > * + *, .say > * + *, .amount > * + *, .chips > * + *, .lact > * + * { margin-left: 8px; } .days > * + * { margin-left: 5px; } .titik > * + * { margin-left: 14px; } .kal u > * + * { margin-left: 3px; }
+  .row { margin: -5px; } .row > * { margin: 5px; } .warna label { margin: 1px; }
+  .quick > *, .cats button, .nuansa button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; } .quick > * > * , .cats button > i, .nuansa button > i { margin-bottom: 7px; }
+  .hero .lbl button, .say button, .icbtn { display: inline-flex; align-items: center; justify-content: center; }
+  .lhead, .saklar { display: flex; } .lhead > .lname, .saklar > span:not(.i3) { flex: 1; min-width: 0; margin: 0 12px; } .saklar > i { flex: none; } .ltile { flex: none; }
+  #dlg { width: calc(100% - 24px); max-width: 440px; } #lock .cat { width: 150px; }
+}
