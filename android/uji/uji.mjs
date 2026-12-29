@@ -9,7 +9,7 @@ fs.mkdirSync('hasil', { recursive: true });
 const shot = n => fs.writeFileSync(`hasil/${n}.png`, adb('exec-out', 'screencap', '-p'));
 let gagal = 0;
 const cek = (nama, ok, info = '') => { if (!ok) gagal++; console.log(`${ok ? 'LOLOS' : 'GAGAL'}  ${nama}${ok ? '' : '  ' + JSON.stringify(info)}`); };
-const until = async (f, ms = 20000) => { const t = Date.now(); let v; do { try { v = await f(); } catch { v = null; } if (v) return v; await W(400); } while (Date.now() - t < ms); return v; };
+const until = async (f, ms = 20000) => { const t = Date.now(); let v; do { try { v = await f(); } catch (e) { if (/terputus/.test(e.message)) throw e; v = null; } if (v) return v; await W(400); } while (Date.now() - t < ms); return v; };
 
 let ws, n = 0; const wait = {};
 async function connect() {
@@ -21,10 +21,10 @@ async function connect() {
   if (!page) throw new Error('WebView tidak bisa dihubungi');
   ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && wait[m.id]) { wait[m.id](m); delete wait[m.id]; } };
-  // WebView yang mati membuat jawaban tidak pernah datang: gagalkan dengan sebabnya, jangan menggantung
-  ws.onclose = () => { const g = Object.keys(wait); if (!g.length) return; console.log('DevTools terputus. pid:', sh(`pidof ${PKG} || true`), '\n' + sh(`logcat -d -v brief | grep -iE "${PKG}|chromium|lowmemory|lmkd|crash|died" | tail -40 || true`).slice(-6000)); g.forEach(k => { wait[k]({ result: { exceptionDetails: { exception: { description: 'DevTools terputus' } } } }); delete wait[k]; }); };
+  ws.onclose = () => Object.keys(wait).forEach(k => { wait[k]({ result: { exceptionDetails: { exception: { description: 'DevTools terputus' } } } }); delete wait[k]; });
 }
 const J = async x => {
+  if (ws.readyState !== WebSocket.OPEN) throw new Error('DevTools terputus');
   const m = await new Promise(r => { wait[++n] = r; ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: `(async()=>{const W=m=>new Promise(r=>setTimeout(r,m)),q=s=>document.querySelector(s),G=()=>JSON.parse(FinFreeAndroid.loadState());${x}})()`, awaitPromise: true, returnByValue: true } })); });
   if (m.result?.exceptionDetails) throw new Error(m.result.exceptionDetails.exception?.description);
   return m.result?.result?.value;
@@ -32,6 +32,18 @@ const J = async x => {
 const post = (tag, title, text) => sh(`cmd notification post -S bigtext -t '${title}' ${tag} '${text}'`);
 const start = () => { // emulator kadang belum siap, jadi dicoba sampai lima kali
   for (let i = 1; ; i++) try { return sh(`am start -W -n ${PKG}/.MainActivity`); } catch (e) { console.log(`am start gagal ke-${i}: ${String(e.stderr || e).slice(0, 200)}`); if (i === 5) throw e; execFileSync('sleep', ['3']); }
+};
+
+// Emulator kadang mematikan aplikasi karena layanan Google Play di dalamnya mati (DEPENDENCY DIED) atau WebView diperbarui.
+// Hanya sebab dari luar itu yang boleh diulang; sebab lain tetap dihitung gagal.
+const tahan = async f => {
+  for (let i = 1; ; i++) try { return await f(); } catch (e) {
+    if (!/terputus/.test(e.message)) throw e;
+    const info = sh(`dumpsys activity exit-info ${PKG} | grep -m1 -A3 "reason=" || true`); console.log('Aplikasi mati saat diuji:', info || 'alasan tidak tercatat');
+    if (i === 3 || !/DEPENDENCY DIED|PACKAGE UPDATED/.test(info)) { console.log(sh(`logcat -d -v brief | grep -E "Killing|has died|${PKG}" | tail -30 || true`)); throw e; }
+    await W(4000); start(); await connect(); await W(2000);
+    await J(`if(!q('#lock').hidden)for(const c of '2580'){q('[data-pin="'+c+'"]').click();await W(250)}await W(600)`);
+  }
 };
 
 adb('install', '-r', debugApk);
@@ -80,24 +92,30 @@ cek('PIN benar membuka catatan', await J(PIN + `await pin('2580');return q('#loc
 cek('catatan tetap ada setelah aplikasi ditutup', (await J(`return G().tx.length`)) === 2);
 await J(`location.hash='#/';await W(700)`); shot('3-beranda');
 
+await tahan(async () => {
 await J(`location.hash='#/catat';await W(500);const c=document.createElement('canvas');c.width=700;c.height=620;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,700,620);x.fillStyle='#111';x.font='34px sans-serif';
 ['TOKO CONTOH','Roti Tawar      15.000','Susu Segar      22.500','TOTAL           37.500','TUNAI           50.000','KEMBALI         12.500'].forEach((t,i)=>x.fillText(t,60,80+i*85));
 const b=await new Promise(r=>c.toBlob(r,'image/png')),d=new DataTransfer();d.items.add(new File([b],'struk.png',{type:'image/png'}));const f=q('#receipt');f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}))`);
 cek('struk terbaca tanpa internet', await until(() => J(`return q('#f-amt')&&q('#f-amt').value==='37.500'`), 90000), await J(`return [(q('#scanmsg')||{}).textContent,(q('#f-amt')||{}).value]`));
 shot('4-struk');
+});
 
+await tahan(async () => {
 await J(`location.hash='#/profil';await W(500);q('[data-act=backup]').click()`); await W(3000);
 cek('cadangan membuka penyimpan file Android', /documentsui/i.test(sh('dumpsys activity activities | grep -m3 -i resumed')), sh('dumpsys activity activities | grep -m3 -i resumed'));
 shot('5-cadangan'); sh('input keyevent KEYCODE_BACK'); await W(800);
+});
 
+await tahan(async () => {
 start(); await W(800); await J(`location.hash='#/profil';await W(500);q('[data-act=update]').scrollIntoView({block:'center'});await W(300)`); shot('8-pembaruan');
 cek('nomor versi tampil', await J(`return /^1\\.0\\.\\d+$/.test(FinFreeAndroid.version())&&q('main').textContent.includes(FinFreeAndroid.version())`));
 await J(`q('[data-act=update]').click()`); await W(3500);
 const depan = sh('dumpsys activity activities | grep -m3 -i resumed'); shot('9-browser');
 cek('Cek pembaruan membuka aplikasi lain', !depan.includes(PKG), depan);
+});
 
 // Tombol tambah harus bebas dari bilah sistem
-start(); await J(`location.hash='#/notif';await W(700)`); shot('6-notifikasi');
+await tahan(async () => { start(); await W(500); await J(`location.hash='#/notif';await W(700)`); }); shot('6-notifikasi');
 const rusak = () => sh('logcat -d -s AndroidRuntime:E').includes(`Process: ${PKG}`); // aplikasi lain di emulator boleh rusak sendiri
 cek('tidak ada kerusakan aplikasi', !rusak(), sh('logcat -d -s AndroidRuntime:E').slice(0, 1500));
 
