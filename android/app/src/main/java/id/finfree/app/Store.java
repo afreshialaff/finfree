@@ -2,6 +2,11 @@ package id.finfree.app;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.util.AtomicFile;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 import org.json.JSONArray;
@@ -16,6 +21,33 @@ final class Store {
 
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("notif", Context.MODE_PRIVATE);
+    }
+
+    private static AtomicFile state(Context c) {
+        return new AtomicFile(new File(c.getFilesDir(), "catatan.json"));
+    }
+
+    static synchronized String load(Context c) {
+        try {
+            return new String(state(c).readFully(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    /** Berkas lama tetap utuh bila penulisan terputus. */
+    static synchronized boolean save(Context c, String json) {
+        AtomicFile f = state(c);
+        FileOutputStream o = null;
+        try {
+            o = f.startWrite();
+            o.write(json.getBytes(StandardCharsets.UTF_8));
+            f.finishWrite(o);
+            return true;
+        } catch (IOException e) {
+            if (o != null) f.failWrite(o);
+            return false;
+        }
     }
 
     static synchronized void setApps(Context c, String json) throws JSONException {

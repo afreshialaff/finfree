@@ -36,7 +36,7 @@
   const fresh = () => ({ v: 1, name: '', theme: 'auto', hide: false, wallets: [], tx: [], budgets: {}, goals: [], dismiss: '', inbox: [], apps: {} });
   let S = load();
   function load() {
-    try { const d = JSON.parse(localStorage.getItem(KEY)); if (valid(d)) return tidy({ ...fresh(), ...d }); } catch (e) { /* data rusak atau penyimpanan diblokir: mulai kosong */ }
+    try { const d = JSON.parse((BR && BR.loadState()) || localStorage.getItem(KEY)); if (valid(d)) return tidy({ ...fresh(), ...d }); } catch (e) { /* data rusak atau penyimpanan diblokir: mulai kosong */ }
     return fresh();
   }
   function tidy(d) {
@@ -55,7 +55,11 @@
         && (t.type !== 'move' || d.wallets.some(w => w.id === t.to)) && (!['save', 'take'].includes(t.type) || d.goals.some(g => g.id === t.goal)));
   }
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { toast('Gagal menyimpan: penyimpanan browser penuh atau diblokir. Unduh cadangan di Profil.'); return false; }
+    try {
+      const text = JSON.stringify(S);
+      if (BR && !BR.saveState(text)) throw new Error('disk'); // WebView menunda tulis ke disk, jadi Android menulisnya langsung
+      localStorage.setItem(KEY, text); return true;
+    } catch (e) { toast('Gagal menyimpan: penyimpanan browser penuh atau diblokir. Unduh cadangan di Profil.'); return false; }
   }
 
   // minta browser tidak membuang catatan saat memori HP penuh

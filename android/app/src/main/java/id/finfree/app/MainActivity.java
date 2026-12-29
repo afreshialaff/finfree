@@ -234,6 +234,16 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String loadState() {
+            return Store.load(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean saveState(String json) {
+            return Store.save(MainActivity.this, json);
+        }
+
+        @JavascriptInterface
         public String pending() {
             return Store.queue(MainActivity.this).toString();
         }
