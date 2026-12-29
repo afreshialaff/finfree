@@ -21,7 +21,7 @@
   };
   const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 
-  /* Maskot: kucing oren 3D, dirender dari studio/kucing.html */
+  /* Maskot: kucing putih 3D, dirender dari studio/kucing.html */
   const cat = mood => `<img class="cat" src="kucing-${mood}.webp" width="560" height="560" alt="">`;
   ['senang', 'bangga', 'ngantuk', 'cemas'].forEach(m => { new Image().src = `kucing-${m}.webp`; });
 
@@ -120,7 +120,7 @@
 
   /* ---------- Halaman ---------- */
   function welcome() {
-    return `<main class="welcome">${cat('senang')}<h1 tabindex="-1">Uangnya habis ke mana? Biar si oren yang ingat.</h1>
+    return `<main class="welcome">${cat('senang')}<h1 tabindex="-1">Uangnya habis ke mana? Biar si meong yang ingat.</h1>
       <p class="muted">Tulis, ucapkan, atau foto struknya. Semua catatan tersimpan di perangkat ini, tanpa akun.</p>
       <form id="start" class="stack" novalidate><div class="field"><label for="w-name">Nama panggilan</label><input id="w-name" autocomplete="given-name" maxlength="30" placeholder="Nama Anda"></div>
       <div class="field"><label for="w-bank">Saldo rekening sekarang (Rp)</label><input id="w-bank" data-money inputmode="numeric" placeholder="0"></div>
@@ -139,12 +139,12 @@
       <div class="num big">${secret(total)}</div><div class="safe">${safe}</div>${cat(mood)}</section>
     <div class="quick"><button data-act="scan"><i>${ic('scan')}</i>Scan struk</button><button data-act="talk"><i>${ic('mic')}</i>Bicara</button><a href="#/catat/move"><i>${ic('move')}</i>Pindah</a><button data-act="nabung"><i>${ic('target')}</i>Nabung</button></div>
     <a class="card between" style="text-decoration:none;align-items:center" href="#/insight"><span><span class="muted small">Pengeluaran ${monthName(ym)}</span><br><span class="num" style="font-size:1.375rem">${secret(sum(outs, x => x.amt))}</span></span>${ic('next')}</a>
-    <a class="streak" href="#/streak"><span class="num">${st.n ? st.n + ' hari beruntun' : 'Mulai streak'}</span><p>${st.now ? 'Catatan hari ini masuk. Si oren senang!' : st.n ? 'Si oren menunggu catatan hari ini.' : 'Catat satu transaksi hari ini.'}</p>
+    <a class="streak" href="#/streak"><span class="num">${st.n ? st.n + ' hari beruntun' : 'Mulai streak'}</span><p>${st.now ? 'Catatan hari ini masuk. Si meong senang!' : st.n ? 'Si meong menunggu catatan hari ini.' : 'Catat satu transaksi hari ini.'}</p>
       <span class="days">${names.map((n, i) => { const d = addDays(wk, i), on = st.set.has(d); return `<span><span>${n}</span><i class="${on ? 'on' : ''}">${on ? ic('paw') : ''}</i></span>`; }).join('')}</span>${cat(st.now ? 'bangga' : 'ngantuk')}</a></div>
     <div class="col">${ck ? `<section class="card stack" style="gap:12px"><div><h2>${OUT[ck.c]} minggu ini lebih ${rp(ck.over)}</h2><p class="muted small" style="margin-top:6px">Terpakai ${rp(ck.used)}, sedangkan anggarannya sekitar ${rp(ck.used - ck.over)} per minggu. Kejadian sekali saja, atau anggarannya yang perlu dinaikkan?</p></div>
       <div class="row"><button class="btn" data-act="once">Sekali saja</button><button class="btn primary" data-act="raise" data-cat="${ck.c}" data-over="${ck.over}">Ubah jadi ${rp(raised(ck.c, ck.over))}</button></div></section>` : ''}
     <section class="card"><div class="head"><h2>Transaksi terakhir</h2>${S.tx.length ? '<a class="link" href="#/riwayat">Lihat semua</a>' : ''}</div>
-      ${S.tx.length ? `<ul>${sorted(S.tx).slice(0, 6).map(x => txRow(x, true)).join('')}</ul>` : empty('ngantuk', 'Si oren masih tidur, belum ada transaksi. Coba tulis "kopi susu 18 ribu tunai".', '<a class="btn oren" href="#/catat">Catat yang pertama</a>')}</section></div></main>`;
+      ${S.tx.length ? `<ul>${sorted(S.tx).slice(0, 6).map(x => txRow(x, true)).join('')}</ul>` : empty('ngantuk', 'Si meong masih tidur, belum ada transaksi. Coba tulis "kopi susu 18 ribu tunai".', '<a class="btn aksen" href="#/catat">Catat yang pertama</a>')}</section></div></main>`;
   }
   const raised = (c, over) => Math.ceil((S.budgets[c] + over) / 10000) * 10000;
 
@@ -214,10 +214,10 @@
     return `<main>${top('Rencana')}
     <section class="card"><div class="head"><h2>Anggaran ${monthName(today().slice(0, 7))}</h2>${b.rows.length ? '<button class="link" data-act="budget">Tambah</button>' : ''}</div>
       ${b.rows.length ? `<p class="small muted">Sisa ${rp(b.left)} untuk ${b.days} hari. Garis tegak menandai hari ini.</p><ul>${b.rows.map(r => `<li><button class="meter" data-act="budget" data-cat="${r.c}"><span class="tile">${ic(r.c)}</span><span><span class="between"><b>${OUT[r.c]}</b><span class="num">${rp(r.used)}</span></span><span class="bar ${r.used > r.max ? 'over' : ''}" style="display:block"><i style="width:${pct(r.used, r.max)}%"></i><u style="left:${day}%"></u></span><small class="${r.used > r.max ? 'warn' : 'muted'}">${r.used > r.max ? 'Lewat ' + rp(r.used - r.max) : 'Sisa ' + rp(r.max - r.used)} dari ${rp(r.max)}</small></span></button></li>`).join('')}</ul>`
-      : empty('senang', 'Belum ada anggaran. Batasi satu kategori dulu, dan FinFree menghitung jatah aman per hari.', '<button class="btn oren" data-act="budget">Buat anggaran</button>')}</section>
+      : empty('senang', 'Belum ada anggaran. Batasi satu kategori dulu, dan FinFree menghitung jatah aman per hari.', '<button class="btn aksen" data-act="budget">Buat anggaran</button>')}</section>
     <section class="card"><div class="head"><h2>Target tabungan</h2>${S.goals.length ? '<button class="link" data-act="goal">Tambah</button>' : ''}</div>
-      ${S.goals.length ? `<ul class="stack">${S.goals.map(g => { const s = saved(g.id); return `<li><div class="between"><b>${esc(g.name)}</b><span class="num">${rp(s)}</span></div><div class="bar"><i style="width:${pct(s, g.target)}%"></i></div><p class="small muted">${s >= g.target ? 'Target tercapai' : 'Kurang ' + rp(g.target - s)} dari ${rp(g.target)}</p><div class="row" style="margin-top:10px"><button class="btn oren" data-act="nabung" data-id="${g.id}">Nabung</button>${s > 0 ? `<button class="btn" data-act="ambil" data-id="${g.id}">Ambil</button>` : ''}<button class="btn" data-act="goal" data-id="${g.id}">Ubah</button></div></li>`; }).join('')}</ul>`
-      : empty('bangga', 'Belum ada target. Uang yang ditabung dipisahkan dari total saldo.', '<button class="btn oren" data-act="goal">Buat target</button>')}</section></main>`;
+      ${S.goals.length ? `<ul class="stack">${S.goals.map(g => { const s = saved(g.id); return `<li><div class="between"><b>${esc(g.name)}</b><span class="num">${rp(s)}</span></div><div class="bar"><i style="width:${pct(s, g.target)}%"></i></div><p class="small muted">${s >= g.target ? 'Target tercapai' : 'Kurang ' + rp(g.target - s)} dari ${rp(g.target)}</p><div class="row" style="margin-top:10px"><button class="btn aksen" data-act="nabung" data-id="${g.id}">Nabung</button>${s > 0 ? `<button class="btn" data-act="ambil" data-id="${g.id}">Ambil</button>` : ''}<button class="btn" data-act="goal" data-id="${g.id}">Ubah</button></div></li>`; }).join('')}</ul>`
+      : empty('bangga', 'Belum ada target. Uang yang ditabung dipisahkan dari total saldo.', '<button class="btn aksen" data-act="goal">Buat target</button>')}</section></main>`;
   }
   function walletsPage() {
     return `<main>${top('Dompet')}<section class="hero" style="min-height:150px"><p class="lbl">Semua dompet</p><div class="num big">${secret(sum(S.wallets, bal))}</div>${cat('senang')}</section>
@@ -253,7 +253,7 @@
     const cmp = !prevAll.length ? `Belum ada catatan ${monthName(prevM)} untuk dibandingkan` : out === prev ? 'Sama dengan bulan lalu di tanggal yang sama' : `${rp(Math.abs(out - prev))} lebih ${out > prev ? 'banyak' : 'sedikit'} dari bulan lalu di tanggal yang sama`;
     return `<main>${top('Insight')}${segNav(0)}${monthNav()}
       <div class="kpis"><div>Keluar<span class="num">${secret(out)}</span></div><div>Masuk<span class="num good">${secret(inn)}</span></div><div>Selisih<span class="num ${inn < out ? 'warn' : ''}">${secret(inn - out)}</span></div></div>
-      ${!outs.length ? `<section class="card">${empty('ngantuk', `Tidak ada pengeluaran tercatat di ${monthName(M)}.`, cur ? '<a class="btn oren" href="#/catat">Catat transaksi</a>' : '')}</section>` : `
+      ${!outs.length ? `<section class="card">${empty('ngantuk', `Tidak ada pengeluaran tercatat di ${monthName(M)}.`, cur ? '<a class="btn aksen" href="#/catat">Catat transaksi</a>' : '')}</section>` : `
       <section class="card"><h2>${cmp}</h2>${chart()}</section>
       <section class="card"><h2 style="margin-bottom:6px">Ke mana uangnya pergi?</h2><ul>${by.map(([c, v]) => `<li class="meter"><span class="tile">${ic(c)}</span><span><span class="between"><b>${OUT[c]}</b><span class="num">${secret(v)}</span></span><span class="bar" style="display:block"><i style="width:${pct(v, by[0][1])}%"></i></span><small class="muted">${Math.round(v / out * 100)}% dari pengeluaran</small></span></li>`).join('')}</ul></section>
       <div class="kpis" style="grid-template-columns:1fr 1fr"><div>Rata-rata per hari<span class="num">${secret(out / day)}</span><span class="muted">selama ${day} hari</span></div><div>Hari terboros<span class="num">${secret(s.daily[worst])}</span><span class="muted">tanggal ${worst + 1}</span></div></div>
@@ -263,7 +263,7 @@
   }
   function historyList() {
     const q = filter.q.toLowerCase(), list = sorted(ofMonth(M)).filter(t => (!filter.type || t.type === filter.type || (filter.type === 'move' && ['save', 'take'].includes(t.type))) && (!q || (meta(t).name + ' ' + meta(t).sub + ' ' + ((t.type === 'in' ? IN : OUT)[t.cat] || '')).toLowerCase().includes(q)));
-    if (!list.length) return empty('ngantuk', ofMonth(M).length ? 'Tidak ada transaksi yang cocok dengan pencarian ini.' : `Belum ada transaksi di ${monthName(M)}.`, ofMonth(M).length ? '<button class="btn" data-act="clearq">Hapus filter</button>' : '<a class="btn oren" href="#/catat">Catat transaksi</a>');
+    if (!list.length) return empty('ngantuk', ofMonth(M).length ? 'Tidak ada transaksi yang cocok dengan pencarian ini.' : `Belum ada transaksi di ${monthName(M)}.`, ofMonth(M).length ? '<button class="btn" data-act="clearq">Hapus filter</button>' : '<a class="btn aksen" href="#/catat">Catat transaksi</a>');
     return [...new Set(list.map(t => t.date))].map(d => { const a = list.filter(t => t.date === d), i = sum(a.filter(t => t.type === 'in'), t => t.amt), o = sum(a.filter(t => t.type === 'out'), t => t.amt);
       return `<div class="dayhead"><h3 style="font:600 .875rem var(--body)">${dayName(d)}</h3><span>${S.hide ? '' : [i && '+' + rp(i), o && '-' + rp(o)].filter(Boolean).join('  ')}</span></div><ul>${a.map(t => txRow(t)).join('')}</ul>`; }).join('');
   }
@@ -273,7 +273,7 @@
   }
   function voucher() {
     const all = S.tx.filter(t => t.type === 'out'), v = sorted(all.filter(t => t.disc)), paid = sum(v, t => t.amt), cut = sum(v, t => t.disc);
-    if (!v.length) return `<main>${top('Hemat voucher', '#/insight')}<section class="card">${empty('ngantuk', 'Belum ada belanja dengan voucher. Isi kolom "Hemat voucher" saat mencatat.', '<a class="btn oren" href="#/catat">Catat belanja</a>')}</section></main>`;
+    if (!v.length) return `<main>${top('Hemat voucher', '#/insight')}<section class="card">${empty('ngantuk', 'Belum ada belanja dengan voucher. Isi kolom "Hemat voucher" saat mencatat.', '<a class="btn aksen" href="#/catat">Catat belanja</a>')}</section></main>`;
     // bandingkan dalam kategori yang sama saja
     const cats = [...new Set(v.map(t => t.cat))], plain = all.filter(t => !t.disc && cats.includes(t.cat)), enough = v.length >= 3 && plain.length >= 3;
     const a = paid / v.length, b = plain.length ? sum(plain, t => t.amt) / plain.length : 0, ok = a <= b;
@@ -284,9 +284,9 @@
   }
   function streakPage() {
     const s = streak(), ym = today().slice(0, 7), lead = (D(ym + '-01').getDay() + 6) % 7;
-    return `<main>${top('Streak mencatat', '#/')}<div class="streak"><span class="num">${s.n} hari beruntun</span><p>${s.now ? 'Catatan hari ini masuk. Si oren senang!' : 'Hari ini belum ada catatan.'}</p>${cat(s.now ? 'bangga' : 'ngantuk')}</div>
+    return `<main>${top('Streak mencatat', '#/')}<div class="streak"><span class="num">${s.n} hari beruntun</span><p>${s.now ? 'Catatan hari ini masuk. Si meong senang!' : 'Hari ini belum ada catatan.'}</p>${cat(s.now ? 'bangga' : 'ngantuk')}</div>
       <div class="kpis"><div>Rekor<span class="num">${s.best} hari</span></div><div>Total aktif<span class="num">${s.total} hari</span></div></div>
-      <section class="card"><h2 style="margin-bottom:12px">${monthName(ym)}</h2><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center">${'<span></span>'.repeat(lead)}${Array.from({ length: daysIn(ym) }, (_, i) => { const d = `${ym}-${String(i + 1).padStart(2, '0')}`, on = s.set.has(d); return `<span style="border-radius:12px;padding:8px 0;${on ? 'background:var(--oren);color:var(--on-oren);font-weight:700' : ''}" ${on ? `aria-label="${i + 1}, tercatat"` : ''}>${i + 1}</span>`; }).join('')}</div><p class="small muted" style="margin-top:12px">Dihitung dari hari Anda mencatat, bukan tanggal transaksinya.</p></section></main>`;
+      <section class="card"><h2 style="margin-bottom:12px">${monthName(ym)}</h2><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center">${'<span></span>'.repeat(lead)}${Array.from({ length: daysIn(ym) }, (_, i) => { const d = `${ym}-${String(i + 1).padStart(2, '0')}`, on = s.set.has(d); return `<span style="border-radius:12px;padding:8px 0;${on ? 'background:var(--aksen);color:var(--on-aksen);font-weight:700' : ''}" ${on ? `aria-label="${i + 1}, tercatat"` : ''}>${i + 1}</span>`; }).join('')}</div><p class="small muted" style="margin-top:12px">Dihitung dari hari Anda mencatat, bukan tanggal transaksinya.</p></section></main>`;
   }
   function profile() {
     return `<main>${top('Profil', '#/')}<section class="card stack"><div class="field"><label for="p-name">Nama panggilan</label><input id="p-name" maxlength="30" autocomplete="given-name" placeholder="Nama Anda" value="${esc(S.name)}"></div>
@@ -320,7 +320,7 @@
   function theme() {
     const dark = S.theme === 'dark' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    $('meta[name=theme-color]').content = dark ? '#0D1C1D' : '#FBF4EA';
+    $('meta[name=theme-color]').content = dark ? '#1D1115' : '#FFF5F6';
   }
 
   /* ---------- Umpan balik ---------- */
