@@ -1,5 +1,5 @@
 // Menguji APK di emulator lewat adb dan DevTools WebView. Notifikasi dikirim oleh com.android.shell.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import Sinkron from '../../sinkron.js';
 import { tiruan } from './firebase-tiruan.mjs';
@@ -10,6 +10,9 @@ const sh = c => adb('shell', c).toString().trim();
 fs.mkdirSync('hasil', { recursive: true });
 const shot = n => fs.writeFileSync(`hasil/${n}.png`, adb('exec-out', 'screencap', '-p'));
 let gagal = 0;
+// Rekaman untuk mencari sebab bila emulator mati: memori emulator dan mesin tiap 2 detik, plus logcat
+const rekam = [spawn('sh', ['-c', 'while sleep 2; do echo "$(date +%T) emulator $(ps -eo rss,comm | grep qemu | sort -n | tail -1) kB, bebas $(free -m | awk \'/Mem/{print $7}\') MB"; done > hasil/memori.txt']), spawn('sh', ['-c', 'exec adb logcat -v time > hasil/logcat.txt'])];
+rekam.forEach(p => p.unref()); process.on('exit', () => rekam.forEach(p => p.kill()));
 const cek = (nama, ok, info = '') => { if (!ok) gagal++; console.log(`${ok ? 'LOLOS' : 'GAGAL'}  ${nama}${ok ? '' : '  ' + JSON.stringify(info)}`); };
 const until = async (f, ms = 20000) => { const t = Date.now(); let v; do { try { v = await f(); } catch (e) { if (/terputus/.test(e.message)) throw e; v = null; } if (v) return v; await W(400); } while (Date.now() - t < ms); return v; };
 
@@ -49,6 +52,7 @@ const tahan = async f => {
 };
 
 adb('install', '-r', debugApk);
+sh('settings put global animator_duration_scale 1'); // CI mematikan animasi, sedangkan maskot diam bila setelan itu aktif
 sh('logcat -c'); start(); await connect(); await W(2000);
 cek('halaman sambutan tampil', await until(() => J(`return !!q('#start')`)));
 cek('gambar dan font lokal termuat', await J(`await document.fonts.ready;return [...document.images].every(i=>i.naturalWidth)&&document.fonts.check('16px "Plus Jakarta Sans"')`));

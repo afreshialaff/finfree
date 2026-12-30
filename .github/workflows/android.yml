@@ -80,6 +80,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: node android/uji/uji.mjs keluar/uji.apk keluar/finfree.apk keluar/lama.apk keluar/uji-ringan.apk keluar/finfree-notifikasi.apk
+      - name: Catatan kernel bila gagal
+        if: failure()
+        run: |
+          tail -25 hasil/memori.txt || true
+          sudo dmesg | grep -iE 'oom|killed|segfault|trap|qemu' | tail -15 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'layar-${{ matrix.api }}', path: hasil }
