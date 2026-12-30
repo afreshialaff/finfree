@@ -172,7 +172,12 @@ await tahan(async () => {
   const [n, c] = await Sinkron.tutup(K, 'x:hpdua', Date.now(), t);
   await fetch(`http://127.0.0.1:8099/r/${K.ruang}.json`, { method: 'PATCH', body: JSON.stringify({ [n]: c }) });
   cek('catatan HP 2 muncul di Android', await until(() => J(`return G().tx.some(t=>t.id==='hpdua'&&t.amt===77000)`)));
-  await J(`location.hash='#/bersama';await W(1200)`); shot('15-bersama');
+  const [n2, c2] = await Sinkron.tutup(K, 's:nuansa', Date.now(), 'kopi'), foto = await J(`const c=document.createElement('canvas');c.width=c.height=320;const g=c.getContext('2d'),d=g.createImageData(320,320);for(let i=0;i<d.data.length;i++)d.data[i]=i%4===3?255:Math.random()*256;g.putImageData(d,0,0);return c.toDataURL('image/jpeg',.86)`);
+  const kirim = { [n2]: c2 }; (await Sinkron.bungkus(K, 'p:foto', Date.now(), foto)).forEach(([a, b]) => { kirim[a] = b; });
+  await fetch(`http://127.0.0.1:8099/r/${K.ruang}.json`, { method: 'PATCH', body: JSON.stringify(kirim) });
+  cek('tampilan dan foto HP 2 muncul di Android', await until(() => J(`return document.documentElement.dataset.nuansa==='kopi'&&(G().profil.foto||'').length===${foto.length}`)));
+  await J(`location.hash='#/bersama';await W(1500)`); shot('15-bersama');
+  cek('tanda kecocokan tampil di Android', await until(() => J(`return !!q('.tanda')&&/^[0-9A-F]{4}-[0-9A-F]{4}$/.test(q('.tanda').textContent)`)));
 });
 fb.tutup();
 

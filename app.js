@@ -83,7 +83,7 @@
   const logoKartu = (x, r) => !r.m ? `<span class="lk teks">${ic(x.kind)}<b>${esc(x.name)}</b></span>` : r.m.l === 'p' ? `<span class="lk alas"><img src="logo/${r.k}.svg" alt="${esc(r.m.n)}"></span>` : r.m.l === 'i' || (r.m.l === 'a' && !r.g) || (r.m.g && !r.g) ? `<span class="lk teks"><i><img src="logo/${r.k}.svg" alt=""></i><b>${esc(r.m.n)}</b></span>` : `<span class="lk"><img src="logo/${r.k}${r.m.l === 'k' ? '-k' : ''}.svg" alt="${esc(r.m.n)}"></span>`;
   const ubin = (k, c) => k ? `<span class="ltile"><img src="logo/${k}.svg" alt=""></span>` : petakKat('out', c, 'span', 'ltile');
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const fresh = () => ({ v: 1, name: '', theme: 'auto', hide: false, wallets: [], tx: [], budgets: {}, goals: [], dismiss: '', inbox: [], apps: {}, bills: [], nuansa: 'lime', gaya: 2, pin: null, sync: null, kat: [], profil: {}, pose: '', kucing: 'putih', huruf: 'jakarta', bunyi: 'koin', meong: 'mungil' });
+  const fresh = () => ({ v: 1, ...Sinkron.AWAL, hide: false, wallets: [], tx: [], budgets: {}, goals: [], inbox: [], apps: {}, bills: [], gaya: 2, pin: null, sync: null, kat: [], profil: {} });
   const POSE = Kucing.KLIP;
   const HURUF = { jakarta: ['Jakarta Sans', 'Plus Jakarta Sans', 'rapi, bawaan'], nunito: ['Nunito', 'Nunito', 'bulat dan ramah'], outfit: ['Outfit', 'Outfit', 'tegas modern'], fredoka: ['Fredoka', 'Fredoka', 'gemuk dan lucu'], lexend: ['Lexend', 'Lexend', 'lapang, mudah dibaca'], lora: ['Lora', 'Lora', 'klasik berkait'], sistem: ['Bawaan HP', '', 'ikut huruf perangkat'] };
   const ISI_PROFIL = { lengkap: 60, email: 80, hp: 20, lahir: 10, kerja: 60, kota: 60 };
@@ -576,14 +576,14 @@
       <div><p class="flabel" style="margin-bottom:8px">Gerakan di beranda</p>${pilihan('pose', [['', 'Berganti sendiri'], ...Object.entries(POSE)], S.pose, 'Gerakan di beranda')}</div>
       <div><p class="flabel" style="margin-bottom:8px">Suara saat si meong diketuk</p>${pilihan('meong', [...Object.entries(Suara.KUCING), ['', 'Tanpa suara']], S.meong, 'Suara kucing')}</div>
       <div><p class="flabel" style="margin-bottom:8px">Bunyi saat transaksi tersimpan</p>${pilihan('bunyi', [...Object.entries(Suara.CATAT), ['', 'Tanpa bunyi']], S.bunyi, 'Bunyi transaksi')}</div><p class="small muted">Ketuk pilihannya untuk mendengar. Kerasnya mengikuti volume media HP.</p></section>`;
-  /* Profil: hanya disimpan di perangkat ini */
+  /* Profil: di perangkat ini, dan di HP lain kalau Catatan bersama aktif */
   function profilPage() {
     const p = S.profil, awal = S.tx.map(t => t.at).sort()[0], isi = (k, label, lain) => `<div class="field"><label for="p-${k}">${label}</label><input id="p-${k}" maxlength="${ISI_PROFIL[k]}" value="${esc(p[k] || '')}" ${lain}></div>`;
     return `<main>${top('Profil', '#/')}<section class="card fprofil"><button class="foto" data-act="foto" aria-label="${p.foto ? 'Ganti foto profil' : 'Pilih foto profil'}">${avatar()}<u>${ic('kamera')}</u></button><div><b>${esc(p.lengkap || S.name || 'Belum ada nama')}</b><p class="small muted">${awal ? `Mencatat sejak ${D(awal).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}, ${S.tx.length} transaksi` : 'Belum ada transaksi'}</p></div>
       <div class="row"><button class="btn" data-act="foto">${p.foto ? 'Ganti foto' : 'Pilih foto'}</button>${p.foto ? '<button class="btn" data-act="hapusfoto">Hapus foto</button>' : ''}</div></section>
       <form id="fprofil" class="card stack" novalidate><h2>Data diri</h2><div class="field"><label for="p-name">Nama panggilan</label><input id="p-name" maxlength="30" autocomplete="given-name" placeholder="Nama Anda" value="${esc(S.name)}"></div>
       ${isi('lengkap', 'Nama lengkap (opsional)', 'autocomplete="name"')}${isi('email', 'Email (opsional)', 'type="email" inputmode="email" autocomplete="email" placeholder="email@contoh.com"')}${isi('hp', 'Nomor HP (opsional)', 'type="tel" inputmode="tel" autocomplete="tel"')}${isi('lahir', 'Tanggal lahir (opsional)', `type="date" max="${today()}"`)}${isi('kerja', 'Pekerjaan (opsional)', 'autocomplete="organization-title"')}${isi('kota', 'Kota (opsional)', 'autocomplete="address-level2"')}
-      <p class="err" role="alert"></p><button class="btn primary wide">Simpan profil</button><p class="small muted">Data ini hanya disimpan di ${BR ? 'HP' : 'browser'} ini dan di berkas cadangan Anda. Tidak dikirim ke mana pun, termasuk ke Catatan bersama. Nama lengkap dipakai di laporan.</p></form></main>`;
+      <p class="err" role="alert"></p><button class="btn primary wide">Simpan profil</button><p class="small muted">${S.sync ? 'Data ini ikut Catatan bersama, jadi sama di semua HP yang tersambung. Isinya dikunci sebelum dikirim.' : `Data ini hanya disimpan di ${BR ? 'HP' : 'browser'} ini dan di berkas cadangan Anda.`} Nama lengkap dipakai di laporan.</p></form></main>`;
   }
   function simpanProfil(f) {
     const v = {}; Object.keys(ISI_PROFIL).forEach(k => { v[k] = $('#p-' + k).value.trim(); }); const salah = (k, m) => { f.querySelector('.err').textContent = m; $('#p-' + k).focus(); };
@@ -663,7 +663,7 @@
       ${langkah(4, 'Salin alamat database', '<p>Kembali ke tab <b>Data</b>. Di atas tabel ada alamat yang diawali <b>https://</b> dan diakhiri <b>firebasedatabase.app</b>. Salin alamat itu.</p>')}
       ${langkah(5, 'Sambungkan HP pertama', '<p>Di HP yang catatannya paling lengkap, buka <b>Catatan bersama</b>, tempel alamatnya di bagian <b>Buat catatan bersama</b>, lalu ketuk <b>Buat dan sambungkan</b>.</p><a class="btn primary" href="#/bersama">Buka Catatan bersama</a>')}
       ${langkah(6, 'Sambungkan HP kedua', '<p>Di HP pertama ketuk <b>Tampilkan kode</b> lalu <b>Salin kode</b>. Kirim ke HP kedua lewat chat pribadi. Di HP kedua, buka <b>Catatan bersama</b> dan tempel di <b>Gabung dengan kode</b>. Akun Google di kedua HP boleh berbeda.</p>')}
-      <section class="card stack"><h2>Yang perlu diketahui</h2><p>Kode undangan sama dengan kunci rumah: siapa pun yang memegangnya bisa membaca dan mengubah catatan. Hapus pesannya setelah dipakai.</p><p>Paket gratis Firebase (Spark) tidak meminta kartu kredit. Pakai versi FinFree yang sama di kedua HP supaya kategori buatan sendiri ikut terbaca.</p><p><b>Muncul "Ditolak oleh Firebase"?</b> Ulangi langkah 3 dan pastikan <b>Publish</b> sudah ditekan.</p><p><b>"Alamat database tidak ditemukan"?</b> Salin ulang dari langkah 4, bukan dari alamat di kolom browser.</p></section></main>`;
+      <section class="card stack"><h2>Yang perlu diketahui</h2><p>Kode undangan sama dengan kunci rumah: siapa pun yang memegangnya bisa membaca dan mengubah catatan. Hapus pesannya setelah dipakai.</p><p>Paket gratis Firebase (Spark) tidak meminta kartu kredit. Pakai versi FinFree yang sama di kedua HP supaya semuanya ikut terbaca. Untuk memastikan isinya sama, bandingkan <b>Tanda kecocokan</b> di halaman Catatan bersama.</p><p><b>Muncul "Ditolak oleh Firebase"?</b> Ulangi langkah 3 dan pastikan <b>Publish</b> sudah ditekan.</p><p><b>"Alamat database tidak ditemukan"?</b> Salin ulang dari langkah 4, bukan dari alamat di kolom browser.</p></section></main>`;
   }
   function salin(id, beres) { const t = $('#' + id); t.focus(); t.select(); const cara = () => { try { return document.execCommand('copy'); } catch (e) { return false; } }, beri = ok => toast(ok ? beres : 'Tekan lama teksnya untuk menyalin.'); if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(() => beri(true), () => beri(cara())); else beri(cara()); }
 
@@ -673,6 +673,8 @@
     const num = n => typeof n === 'number' && isFinite(n), str = s => typeof s === 'string', id = s => str(s) && /^[\w-]+$/.test(s), day = s => str(s) && /^\d{4}-\d\d-\d\d$/.test(s), ym = s => str(s) && /^\d{4}-\d\d$/.test(s);
     if (j === 'u') return POLA_KAT.test(v[0]) && num(v[1]);
     if (j === 'k') return okKat(v);
+    if (j === 'p') return v[1] && rapiProfil({ [v[0]]: v[1] })[v[0]] === v[1];
+    if (j === 's') { const [k, x] = v, d = { theme: { auto: 1, light: 1, dark: 1 }, nuansa: NUANSA, kucing: Kucing.JENIS, huruf: HURUF, pose: POSE, bunyi: Suara.CATAT, meong: Suara.KUCING }[k]; return str(x) && (k === 'name' ? x.length <= 30 : k === 'dismiss' ? day(x) : Object.prototype.hasOwnProperty.call(d, x) || (x === '' && ['pose', 'bunyi', 'meong'].includes(k))); }
     if (!v || typeof v !== 'object' || !id(v.id) || (v.color !== undefined && !str(v.color))) return false;
     if (j === 'w') return str(v.name) && !!KINDS[v.kind] && num(v.init);
     if (j === 'g') return str(v.name) && num(v.target);
@@ -680,16 +682,19 @@
     return ['out', 'in', 'move', 'save', 'take'].includes(v.type) && num(v.amt) && day(v.date) && day(v.at) && str(v.note) && id(v.wallet) && (v.type !== 'move' || id(v.to)) && (!['save', 'take'].includes(v.type) || id(v.goal)) && (v.cat == null || /^\w*$/.test(v.cat)) && (v.time == null || /^[\d:.]*$/.test(v.time)) && (v.ikon == null || (str(v.ikon) && POLA_IKON.test(v.ikon)));
   }
   let tundaGambar = 0;
+  const sedangIsi = () => F || $('#dlg').open || document.activeElement && document.activeElement.closest('#fprofil, #ikut, #buatsama');
+  // jangan mengganggu orang yang sedang mengisi formulir atau dialog
+  const gambarNanti = () => { clearTimeout(tundaGambar); if (sedangIsi()) tundaGambar = setTimeout(gambarNanti, 1500); else { const y = scrollY; render(); scrollTo(0, y); } };
   const bersama = Sinkron.mesin({
     ambil: () => S, cek: cekButir,
     simpan() { Object.values(S.apps).forEach(a => { if (!wal(a.wallet)) a.wallet = S.wallets[0].id; }); tulis(); },
-    berubah() { // jangan mengganggu orang yang sedang mengisi formulir atau dialog
-      clearTimeout(tundaGambar); if (F || $('#dlg').open) { tundaGambar = setTimeout(bersama_gambar, 1500); return; }
-      const y = scrollY; render(); scrollTo(0, y);
-    },
-    status() { const el = $('#sync-st'); if (el) el.innerHTML = statusBersama(); }
+    berubah() { theme(); gambarNanti(); },
+    status() { const el = $('#sync-st'), c = $('#sync-cap'); if (el) el.innerHTML = statusBersama(); if (c) c.innerHTML = cocokBersama(); }
   });
-  const bersama_gambar = () => { if ($('#dlg').open) { tundaGambar = setTimeout(bersama_gambar, 1500); return; } if (!F) { const y = scrollY; render(); scrollTo(0, y); } };
+  function cocokBersama() {
+    if (!S.sync) return ''; if (bersama.status !== 'nyala' || Object.keys(S.sync.kirim).length) return '<p class="small muted">Tandanya muncul setelah semua perubahan terkirim.</p>';
+    return `<p class="tanda num">${Sinkron.tanda(S)}</p><p class="small muted">${S.wallets.length} kartu, ${S.tx.length} transaksi, ${S.bills.length} tagihan, ${S.goals.length} target.</p>`;
+  }
   function statusBersama() {
     const n = S.sync ? Object.keys(S.sync.kirim).length : 0;
     return ({ nyala: ['good', n ? 'Mengirim perubahan...' : 'Tersambung. Semua perubahan sudah terkirim.'], menyambung: ['muted', 'Menyambungkan...'], putus: ['warn', `Belum tersambung. ${n ? n + ' perubahan menunggu dikirim, ' : ''}Anda tetap bisa mencatat.`.replace(', Anda', ', dan Anda')], ditolak: ['warn', 'Ditolak oleh Firebase. Periksa aturan (Rules) di Realtime Database.'], mati: ['muted', 'Berhenti sementara.'] }[bersama.status] || ['', '']).map((x, i) => i ? x + '</span>' : `<span class="${x}">`).join('');
@@ -697,11 +702,12 @@
   let lihatKode = false;
   function bersamaPage() {
     const back = S.wallets.length ? '#/setelan' : '#/', bantu = '<a class="card between menu1" href="#/panduan"><span class="tile">' + ic('buku') + '</span><span><b>Belum punya database?</b><br><span class="small muted">Ikuti panduannya langkah demi langkah</span></span>' + ic('next') + '</a>';
-    if (S.sync) return `<main>${top('Catatan bersama', back)}<section class="card stack"><div><h2>Status</h2><p id="sync-st" role="status" style="margin-top:6px">${statusBersama()}</p></div></section>
+    if (S.sync) return `<main>${top('Catatan bersama', back)}<section class="card stack"><div><h2>Status</h2><p id="sync-st" role="status" style="margin-top:6px">${statusBersama()}</p></div><button class="btn" data-act="samakan">Samakan sekarang</button></section>
+      <section class="card stack"><div><h2>Tanda kecocokan</h2><p class="small muted" style="margin-top:6px">Buka halaman ini di kedua HP. Kalau tandanya sama, isinya sama persis.</p></div><div id="sync-cap">${cocokBersama()}</div></section>
       <section class="card stack"><div><h2>Kode undangan</h2><p class="small muted" style="margin-top:6px">Masukkan kode ini di HP kedua. Siapa pun yang punya kode bisa membaca dan mengubah catatan, jadi berikan hanya kepada orang yang Anda percaya.</p></div>
       ${lihatKode ? `<textarea id="kode" class="kode" readonly rows="4" aria-label="Kode undangan">${esc(Sinkron.tulisKode(S.sync))}</textarea><div class="row"><button class="btn primary" data-act="salinkode">Salin kode</button><button class="btn" data-act="lihatkode">Sembunyikan</button></div>` : '<button class="btn primary" data-act="lihatkode">Tampilkan kode</button>'}</section>
-      <section class="card stack"><div><h2>Yang ikut dibagi</h2><p class="small muted" style="margin-top:6px">Kartu, transaksi, kategori, anggaran, target, dan tagihan. Profil, foto, suara, nuansa, PIN, pilihan aplikasi, dan notifikasi yang belum dicek tetap di HP masing-masing.</p></div><button class="btn danger" data-act="putuskan">Putuskan HP ini</button></section></main>`;
-    return `<main>${top('Catatan bersama', back)}${bantu}<section class="card stack"><form id="ikut" class="stack" novalidate><div><h2>Gabung dengan kode</h2><p class="small muted" style="margin-top:6px">Untuk HP kedua. ${S.wallets.length ? 'Catatan yang ada di HP ini akan diganti dengan catatan bersama.' : 'Catatan bersama akan langsung muncul di sini.'}</p></div>
+      <section class="card stack"><div><h2>Yang ikut dibagi</h2><p class="small muted" style="margin-top:6px">Semua catatan (kartu, transaksi, kategori, anggaran, target, tagihan), profil dan fotonya, serta tampilan (nuansa, huruf, kucing, suara). Yang tetap di HP masing-masing: PIN, tombol sembunyikan saldo, pilihan aplikasi, dan notifikasi yang belum dicek.</p></div><button class="btn danger" data-act="putuskan">Putuskan HP ini</button></section></main>`;
+    return `<main>${top('Catatan bersama', back)}${bantu}<section class="card stack"><form id="ikut" class="stack" novalidate><div><h2>Gabung dengan kode</h2><p class="small muted" style="margin-top:6px">Untuk HP kedua. ${S.wallets.length ? 'Catatan, profil, dan tampilan di HP ini akan diganti dengan yang di HP pertama.' : 'Catatan bersama akan langsung muncul di sini.'}</p></div>
       <div class="field"><label for="k-kode">Kode undangan</label><textarea id="k-kode" class="kode" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></div><p class="err" role="alert"></p><button class="btn primary">Gabung</button></form></section>
       ${S.wallets.length ? `<section class="card stack"><form id="buatsama" class="stack" novalidate><div><h2>Buat catatan bersama</h2><p class="small muted" style="margin-top:6px">Untuk HP pertama. Catatan di HP ini dikunci dulu, lalu disimpan di Firebase milik Anda. Google hanya melihat teks acak.</p></div>
       <div class="field"><label for="k-host">Alamat Realtime Database</label><input id="k-host" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://nama-default-rtdb.asia-southeast1.firebasedatabase.app"></div><p class="err" role="alert"></p><button class="btn">Buat dan sambungkan</button></form></section>` : ''}</main>`;
@@ -724,7 +730,7 @@
       const k = Sinkron.bacaKode($('#k-kode').value); if (!k) return 'Kode belum lengkap. Salin seluruhnya, termasuk bagian setelah tanda @.';
       const gabung = async () => { if (!await bersama.ikut(k)) return 'Kode tidak ditemukan. Minta kode terbaru dari HP pertama.'; keep(); lihatKode = false; go('#/'); toast('Tersambung ke catatan bersama'); };
       if (!S.tx.length) return gabung();
-      ask({ title: 'Ganti catatan di HP ini?', text: `${S.tx.length} transaksi di HP ini akan diganti dengan catatan bersama. Unduh cadangan dulu kalau masih perlu.`, ok: 'Ganti dan gabung', danger: true, onOk() { kirimForm(form, gabung); } });
+      ask({ title: 'Ganti catatan di HP ini?', text: `${S.tx.length} transaksi, profil, dan tampilan di HP ini akan diganti dengan catatan bersama. Unduh cadangan dulu kalau masih perlu.`, ok: 'Ganti dan gabung', danger: true, onOk() { kirimForm(form, gabung); } });
     });
   }
 
@@ -1052,6 +1058,7 @@
     nuansa(b) { S.nuansa = b.dataset.v; save(); theme(); render(); $(`[data-act=nuansa][data-v="${S.nuansa}"]`).focus(); },
     sembunyi(b) { S.hide = !S.hide; save(); render(); $('[data-act=sembunyi]').focus(); }, pin() { kunci(S.pin ? 'lepas' : 'buat'); },
     lihatkode() { lihatKode = !lihatKode; render(); },
+    samakan() { bersama.sambung(); },
     salinkode() { salin('kode', 'Kode disalin'); },
     putuskan() { ask({ title: 'Putuskan HP ini?', text: 'Catatan terakhir tetap ada di HP ini, tetapi tidak lagi mengikuti HP lain. Untuk tersambung lagi Anda perlu kodenya.', ok: 'Putuskan', danger: true, onOk() { S.sync = null; bersama.putus(); lihatKode = false; save(); render(true); toast('HP ini sudah diputus'); } }); },
     access() { BR.openAccess(); }, update() { BR.openUpdate(); }, appinfo() { BR.openAppInfo(); }, allapps() { allApps = !allApps; render(); }
@@ -1129,6 +1136,7 @@
   theme(); render(true); terimaBagikan();
   if (S.pin) kunci('buka');
   // sambungan ditutup saat aplikasi di latar, supaya hemat baterai dan kuota
+  if (S.sync) save();
   const sambungkan = () => { if (S.sync && !document.hidden) bersama.sambung(); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) bersama.jeda(); else sambungkan(); });
   window.addEventListener('online', sambungkan); sambungkan();

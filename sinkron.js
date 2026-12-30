@@ -1,5 +1,5 @@
 /* Catatan bersama lewat Firebase Realtime Database.
-   - Tiap dompet, transaksi, target, tagihan, kategori, dan anggaran adalah satu butir dengan waktu ubah; yang terbaru menang.
+   - Tiap dompet, transaksi, target, tagihan, kategori, anggaran, isi profil, dan setelan tampilan adalah satu butir dengan waktu ubah; yang terbaru menang.
    - Isi dan nama butir dikunci dengan AES-GCM dan HMAC dari rahasia di kode undangan. Server hanya melihat teks acak.
    - Alamat database ikut di kode undangan, jadi tidak pernah tertulis di kode aplikasi. */
 (function (root) {
@@ -24,17 +24,36 @@
   }
 
   const LARIK = { w: 'wallets', x: 'tx', g: 'goals', b: 'bills', k: 'kat' };
+  // setelan yang ikut sama di semua HP, dengan nilai bawaannya. Nilai bawaan tidak dikirim: butir yang hilang berarti kembali ke bawaan
+  const AWAL = { name: '', theme: 'auto', dismiss: '', nuansa: 'lime', pose: '', kucing: 'putih', huruf: 'jakarta', bunyi: 'koin', meong: 'mungil' };
+  const PETA = { u: 1, s: 1, p: 1 }, punya = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   function butir(S) {
-    const o = {};
+    const o = {}, p = S.profil || {};
+    Object.keys(AWAL).forEach(k => { if (S[k] !== undefined && S[k] !== AWAL[k]) o['s:' + k] = S[k]; });
+    Object.keys(p).forEach(k => { if (p[k]) o['p:' + k] = p[k]; });
     Object.keys(LARIK).forEach(j => (S[LARIK[j]] || []).forEach(v => { o[j + ':' + v.id] = v; }));
     Object.keys(S.budgets).forEach(k => { o['u:' + k] = S.budgets[k]; });
     return o;
   }
 
+  // Urutan yang sama di semua HP: menurut waktu dibuat (awal id), lalu jenis dompet, lalu id
+  const JENIS = { bank: 1, ewallet: 2, cash: 3 }, lahir = x => String(x.id).replace(/^(in|out)-k?/, '').slice(0, 8);
+  function urutkan(S) {
+    const banding = (a, b) => { const x = lahir(a), y = lahir(b); return x < y ? -1 : x > y ? 1 : (JENIS[a.kind] || 0) - (JENIS[b.kind] || 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); };
+    Object.keys(LARIK).forEach(j => { if (S[LARIK[j]]) S[LARIK[j]].sort(banding); });
+    const u = S.budgets, k = Object.keys(u), r = k.slice().sort(); if (k.some((x, i) => x !== r[i])) r.forEach(x => { const v = u[x]; delete u[x]; u[x] = v; });
+  }
+  /** Tanda pendek dari seluruh isi: dua HP dengan tanda yang sama isinya sama persis. */
+  const tanda = S => sidik(rapi(butir(S))).slice(0, 8).toUpperCase().replace(/^.{4}/, '$&-');
+
   /** Mencatat perubahan lokal sejak terakhir disimpan. Mengembalikan true kalau ada. */
   function tandai(S, now) {
+    urutkan(S);
     const { base, kirim } = S.sync, kini = butir(S); let ada = false;
-    const ubah = (k, h) => { base[k] = [Math.max(now, base[k] ? base[k][0] + 1 : 0), h]; kirim[k] = 1; ada = true; };
+    // Pertama kali setelan ikut dibagi, tidak ada yang tahu kapan diubah: HP yang isinya paling lengkap menang, dan perubahan sesudahnya selalu lebih baru
+    const setel = k => k[0] === 's' || k[0] === 'p', dulu = S.sync.setel ? 0 : 1 + Object.keys(kini).filter(setel).length;
+    const ubah = (k, h) => { base[k] = [base[k] ? Math.max(now, base[k][0] + 1) : dulu && setel(k) ? dulu : now, h]; kirim[k] = 1; ada = true; };
+    S.sync.setel = 1;
     Object.keys(kini).forEach(k => { const h = sidik(rapi(kini[k])); if (!base[k] || base[k][1] !== h) ubah(k, h); });
     Object.keys(base).forEach(k => { if (base[k][1] && !(k in kini)) ubah(k, ''); });
     return ada;
@@ -45,8 +64,8 @@
     const { base, kirim } = S.sync, terima = []; let ubah = false;
     daftar.forEach(([k, t, v]) => {
       const j = k[0], id = k.slice(2);
-      if (k[1] !== ':' || !(j in LARIK || j === 'u') || !Number.isSafeInteger(t) || t < 0) return;
-      if (v !== null && !(j === 'u' ? cek('u', [id, v]) : v && v.id === id && cek(j, v))) return;
+      if (k[1] !== ':' || !(punya(LARIK, j) || punya(PETA, j)) || (j === 's' && !punya(AWAL, id)) || !Number.isSafeInteger(t) || t < 0) return;
+      if (v !== null && !(PETA[j] ? cek(j, [id, v]) : v && v.id === id && cek(j, v))) return;
       const h = v === null ? '' : sidik(rapi(v)), b = base[k];
       if (b && b[0] === t && b[1] === h) { delete kirim[k]; return; }
       if (b && (b[0] > t || (b[0] === t && b[1] > h))) { kirim[k] = 1; return; } // milik kita lebih baru: kirim ulang
@@ -55,7 +74,8 @@
     const hapus = [];
     terima.forEach(([k, j, id, v]) => {
       ubah = true;
-      if (j === 'u') { if (v === null) delete S.budgets[id]; else S.budgets[id] = v; return; }
+      if (j === 's') { S[id] = v === null ? AWAL[id] : v; return; }
+      if (PETA[j]) { const o = j === 'u' ? S.budgets : S.profil || (S.profil = {}); if (v === null) delete o[id]; else o[id] = v; return; }
       const a = S[LARIK[j]] || (S[LARIK[j]] = []), i = a.findIndex(x => x.id === id);
       if (v === null) { if (j === 'w' || j === 'g') hapus.push([k, j, id]); else if (i >= 0) a.splice(i, 1); return; }
       if (i < 0) a.push(v); else { Object.keys(a[i]).forEach(q => { if (!(q in v)) delete a[i][q]; }); Object.assign(a[i], v); } // objek yang sama, supaya dialog yang terbuka tetap merujuk data benar
@@ -71,7 +91,7 @@
     });
     pakai.w.forEach(id => { if (!S.wallets.some(w => w.id === id)) { const v = { id, name: 'Dompet lama', kind: 'cash', init: 0 }; S.wallets.push(v); hidupkan('w:' + id, v); } });
     pakai.g.forEach(id => { if (!S.goals.some(g => g.id === id)) { const v = { id, name: 'Target lama', target: 0 }; S.goals.push(v); hidupkan('g:' + id, v); } });
-    return ubah;
+    urutkan(S); return ubah;
   }
 
   /* ---------- Kode undangan ---------- */
@@ -103,10 +123,30 @@
     try { const [iv, c] = s.split('.'), x = JSON.parse(td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv), additionalData: te.encode(n) }, K.isi, unb64(c)))); return Array.isArray(x) && typeof x[0] === 'string' ? x : null; } catch (e) { return null; }
   }
 
+  // Aturan Firebase membatasi 8000 huruf per butir. Isi yang lebih panjang (foto, struk panjang) dipecah, dan potongannya dikirim bersama kepalanya
+  const BATAS = 7900, POTONG = 2800;
+  async function bungkus(K, k, t, v) {
+    const utuh = await tutup(K, k, t, v); if (utuh[1].length < BATAS) return [utuh];
+    const s = JSON.stringify(v).replace(/[\u007f-\uffff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')), p = []; for (let i = 0; i < s.length; i += POTONG) p.push(s.slice(i, i + POTONG));
+    return Promise.all([tutup(K, k, t, { pecah: p.length })].concat(p.map((x, i) => tutup(K, k + '#' + i, t, x))));
+  }
+  /** Membuka semua butir dan menyatukan yang dipecah. Hasilnya bertanda .kurang kalau ada potongan yang belum sampai. */
+  async function bukaSemua(K, o) {
+    const d = (await Promise.all(Object.keys(o).map(n => typeof o[n] === 'string' ? buka(K, n, o[n]) : null))).filter(Boolean), potong = {}, hasil = [];
+    d.forEach(x => { if (/#\d+$/.test(x[0])) potong[x[0]] = x; });
+    d.forEach(x => {
+      const [k, t, v] = x; if (potong[k] === x) return;
+      if (!v || typeof v !== 'object' || !(v.pecah > 0) || v.id !== undefined) return hasil.push(x);
+      let s = ''; for (let i = 0; i < v.pecah; i++) { const p = potong[k + '#' + i]; if (!p || p[1] !== t || typeof p[2] !== 'string') { hasil.kurang = true; return; } s += p[2]; }
+      try { hasil.push([k, t, JSON.parse(s)]); } catch (e) { hasil.kurang = true; }
+    });
+    return hasil;
+  }
+
   /* ---------- Sambungan ----------
      ambil(): data aplikasi S. simpan(): tulis S tanpa menandai ulang. berubah(): gambar ulang. status(): keadaan berubah. */
   function mesin({ ambil, simpan, cek, berubah, status }) {
-    let K = null, kunciUntuk = '', es = null, giliran = 0, antre = Promise.resolve(), sibuk = false, jeda = 0, tunda = 0, st = 'mati';
+    let K = null, kunciUntuk = '', es = null, giliran = 0, antre = Promise.resolve(), sibuk = false, jeda = 0, tunda = 0, st = 'mati', jaga = 0, istirahat = 0, ulang = 0;
     const url = (s, r) => `${/^127\./.test(s.host) ? 'http' : 'https'}://${s.host}/r/${r}.json`;
     const set = x => { if (x !== st) { st = x; status(x); } };
     async function siap(s) { if (kunciUntuk !== s.rahasia) { K = await kunciDari(s.rahasia); kunciUntuk = s.rahasia; } return K; }
@@ -114,8 +154,8 @@
       const c = new AbortController(), w = setTimeout(() => c.abort(), 20000);
       try { const r = await fetch(u, { ...opt, cache: 'no-store', signal: c.signal }); if (!r.ok) { const e = new Error('tolak'); e.kode = r.status; throw e; } return r.status === 204 ? null : await r.json(); } finally { clearTimeout(w); }
     }
-    async function bukaSemua(kk, o) { return (await Promise.all(Object.keys(o).map(n => typeof o[n] === 'string' ? buka(kk, n, o[n]) : null))).filter(Boolean); }
 
+    const gulung = a => { const o = {}; a.forEach(b => b.forEach(([n, c]) => { o[n] = c; })); return o; };
     async function kirimkan() {
       const s = ambil().sync; if (!s || sibuk || st !== 'nyala') return; // tunggu isi server terbaca dulu, supaya tidak menimpa yang lebih baru
       const kunci = Object.keys(s.kirim); if (!kunci.length) return;
@@ -123,8 +163,8 @@
       try {
         const kk = await siap(s), S = ambil(); if (g !== giliran || S.sync !== s) return;
         const kini = butir(S), waktu = {};
-        const isi = await Promise.all(kunci.slice(0, 2000).filter(k => s.base[k]).map(k => { waktu[k] = s.base[k][0]; return tutup(kk, k, waktu[k], k in kini ? kini[k] : null); }));
-        await minta(url(s, kk.ruang) + '?print=silent', { method: 'PATCH', body: JSON.stringify(Object.fromEntries ? Object.fromEntries(isi) : isi.reduce((o, [a, b]) => { o[a] = b; return o; }, {})) });
+        const isi = await Promise.all(kunci.slice(0, 2000).filter(k => s.base[k]).map(k => { waktu[k] = s.base[k][0]; return bungkus(kk, k, waktu[k], k in kini ? kini[k] : null); }));
+        await minta(url(s, kk.ruang) + '?print=silent', { method: 'PATCH', body: JSON.stringify(gulung(isi)) });
         if (g !== giliran || ambil().sync !== s) return;
         Object.keys(waktu).forEach(k => { if (s.base[k][0] === waktu[k]) delete s.kirim[k]; });
         simpan(); jeda = 0; status(st);
@@ -143,19 +183,22 @@
       const S = ambil(), now = Date.now(); tandai(S, now);
       const ubah = gabung(S, d, now, cek);
       if (penuh) { const ada = new Set(d.map(x => x[0])); Object.keys(s.base).forEach(k => { if (!ada.has(k)) s.kirim[k] = 1; }); } // server kehilangan isi: lengkapi lagi
+      if (d.kurang && !penuh && Date.now() - ulang > 30000) { ulang = Date.now(); setTimeout(sambung, 500); } // ada potongan yang tidak ikut terkirim: baca ulang semuanya
       simpan(); if (ubah) berubah(); set('nyala'); kirimkan();
     }
+    // Firebase memberi kabar tiap 30 detik. Kalau lama sunyi, sambungannya sudah mati diam-diam (misalnya pindah dari Wi-Fi ke data seluler)
+    const kabar = g => { clearTimeout(jaga); jaga = setTimeout(() => { if (g === giliran) sambung(); }, 80000); };
     async function sambung() {
       const s = ambil().sync; putus(); if (!s) return set('mati');
       const g = giliran; set('menyambung');
       try {
         const kk = await siap(s); if (g !== giliran) return;
-        const e = es = new EventSource(url(s, kk.ruang)); let awal = true;
+        const e = es = new EventSource(url(s, kk.ruang)); let awal = true; kabar(g); e.addEventListener('keep-alive', () => { if (g === giliran) kabar(g); });
         const olah = patch => ev => {
-          if (g !== giliran) return; let m; try { m = JSON.parse(ev.data); } catch (x) { return; }
+          if (g !== giliran) return; kabar(g); let m; try { m = JSON.parse(ev.data); } catch (x) { return; }
           if (!m || typeof m.path !== 'string') return; jeda = 0; awal = false;
           antre = antre.then(async () => {
-            if (patch && m.path === '/') { const d = await bukaSemua(kk, m.data || {}); if (g !== giliran || ambil().sync !== s) return; const S = ambil(); tandai(S, Date.now()); const u = gabung(S, d, Date.now(), cek); simpan(); if (u) berubah(); kirimkan(); }
+            if (patch && m.path === '/') { const d = await bukaSemua(kk, m.data || {}); if (g !== giliran || ambil().sync !== s) return; const S = ambil(); tandai(S, Date.now()); const u = gabung(S, d, Date.now(), cek); if (d.kurang && Date.now() - ulang > 30000) { ulang = Date.now(); setTimeout(sambung, 500); } simpan(); if (u) berubah(); kirimkan(); status(st); }
             else await terima(s, kk, g, m.path, m.data);
           }).catch(() => {});
         };
@@ -168,25 +211,33 @@
         };
       } catch (x) { if (g === giliran) gagal(x); }
     }
-    function putus() { giliran++; clearTimeout(tunda); if (es) { es.close(); es = null; } }
+    function putus() { giliran++; clearTimeout(tunda); clearTimeout(jaga); clearTimeout(istirahat); if (es) { es.close(); es = null; } }
+
+    // Aplikasi ditutup: kirim dulu yang masih mengantre (paling lama 20 detik), baru putus
+    function rehat(sisa) {
+      const s = ambil().sync; clearTimeout(istirahat);
+      if (!s || !Object.keys(s.kirim).length || !(sisa > 0) || !(st === 'nyala' || st === 'menyambung')) return putus();
+      kirimkan(); istirahat = setTimeout(() => rehat(sisa - 500), 500);
+    }
 
     async function buat(host) {
       const s = { rahasia: buatRahasia(), host, base: {}, kirim: {} }, kk = await siap(s), S = ambil(), isi = { ...S, sync: s };
       tandai(isi, Date.now());
-      const o = {}, kini = butir(isi); for (const [n, c] of await Promise.all(Object.keys(s.base).map(k => tutup(kk, k, s.base[k][0], kini[k])))) o[n] = c;
+      const kini = butir(isi), o = gulung(await Promise.all(Object.keys(s.base).map(k => bungkus(kk, k, s.base[k][0], kini[k]))));
       await minta(url(s, kk.ruang) + '?print=silent', { method: 'PATCH', body: JSON.stringify(o) });
       if (ambil() !== S) throw new Error('berubah');
       s.kirim = {}; S.sync = s; tandai(S, Date.now()); simpan(); sambung();
     }
     async function ikut(kode) {
       const s = { ...kode, base: {}, kirim: {} }, kk = await siap(s), o = await minta(url(s, kk.ruang)); if (!o) return false;
-      const d = await bukaSemua(kk, o), baru = { wallets: [], tx: [], goals: [], bills: [], kat: [], budgets: {}, sync: s };
+      const d = await bukaSemua(kk, o), baru = { wallets: [], tx: [], goals: [], bills: [], kat: [], budgets: {}, profil: {}, ...AWAL, sync: s }, adaSetel = d.some(x => /^[sp]:/.test(x[0]));
       gabung(baru, d, Date.now(), cek); if (!baru.wallets.length) return false;
-      Object.assign(ambil(), baru); simpan(); sambung(); return true;
+      if (adaSetel) s.setel = 1; else { delete baru.profil; Object.keys(AWAL).forEach(k => { delete baru[k]; }); } // HP pertama masih versi lama: pakai setelan sendiri
+      Object.assign(ambil(), baru); simpan(); berubah(); sambung(); return true;
     }
-    return { sambung, kirimkan, buat, ikut, putus() { putus(); set('mati'); }, jeda() { putus(); }, get status() { return st; } };
+    return { sambung, kirimkan, buat, ikut, putus() { putus(); set('mati'); }, jeda() { rehat(20000); }, get status() { return st; } };
   }
 
-  const api = { rapi, sidik, butir, tandai, gabung, alamat, buatRahasia, tulisKode, bacaKode, kunciDari, tutup, buka, mesin };
+  const api = { AWAL, rapi, sidik, butir, tanda, tandai, gabung, bungkus, bukaSemua, alamat, buatRahasia, tulisKode, bacaKode, kunciDari, tutup, buka, mesin };
   if (typeof module === 'object') module.exports = api; else root.Sinkron = api;
 })(typeof self === 'object' ? self : globalThis);

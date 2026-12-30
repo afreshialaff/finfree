@@ -11,7 +11,7 @@ Memakai Firebase Realtime Database milik Anda sendiri. Isi dikunci di HP (AES-GC
 3. Salin alamat database, buka FinFree > Setelan > Catatan bersama > Buat dan sambungkan.
 4. Di HP kedua, tempelkan kode undangan di Gabung dengan kode.
 
-Langkah yang sama ada di aplikasi: Setelan > Panduan dua HP. Pakai versi yang sama di kedua HP supaya kategori buatan sendiri ikut terbaca.
+Langkah yang sama ada di aplikasi: Setelan > Panduan dua HP. Pakai versi yang sama di kedua HP supaya semuanya ikut terbaca. Catatan, profil, dan tampilan sama di semua HP; PIN dan tombol sembunyikan saldo tetap per HP. Tanda kecocokan yang sama di halaman Catatan bersama berarti isinya sama persis.
 
 ## Dua APK
 
