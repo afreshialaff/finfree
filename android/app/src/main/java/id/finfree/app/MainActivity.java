@@ -8,12 +8,17 @@ import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Matrix;
+import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.speech.RecognizerIntent;
+import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -25,7 +30,9 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
@@ -43,7 +50,8 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
-    private String saveText;
+    private byte[] saveData;
+    private Intent dibagikan; // isi menu Bagikan yang belum diambil halaman web
 
     static void refresh() {
         MainActivity a = live.get();
@@ -62,6 +70,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
+        s.setMediaPlaybackRequiresUserGesture(false); // bunyi transaksi dan suara kucing
         web.addJavascriptInterface(new Bridge(), "FinFreeAndroid");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
@@ -69,7 +78,56 @@ public class MainActivity extends Activity {
         SharedPreferences p = getPreferences(MODE_PRIVATE);
         if (p.contains("latar")) paintBars(p.getInt("latar", 0), p.getBoolean("gelap", false));
         live = new WeakReference<>(this);
+        if (state == null) simpanBagikan(getIntent());
         web.loadUrl(HOME);
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        simpanBagikan(i); // onResume sesudah ini memberi tahu halaman web
+    }
+
+    private synchronized void simpanBagikan(Intent i) {
+        if (i != null && Intent.ACTION_SEND.equals(i.getAction()) && (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) dibagikan = i;
+    }
+
+    private synchronized Intent ambilBagikan() {
+        Intent i = dibagikan;
+        dibagikan = null;
+        return i;
+    }
+
+    /** Gambar dari aplikasi lain, diperkecil dan diputar sesuai arah kameranya. */
+    @SuppressWarnings("deprecation")
+    private String bacaGambar(Intent i) throws IOException {
+        Uri u = i.getParcelableExtra(Intent.EXTRA_STREAM);
+        if (u == null || !"content".equals(u.getScheme())) throw new IOException();
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        try (InputStream in = getContentResolver().openInputStream(u)) { BitmapFactory.decodeStream(in, null, o); }
+        if (o.outWidth <= 0 || o.outHeight <= 0) throw new IOException();
+        o.inJustDecodeBounds = false;
+        o.inSampleSize = 1;
+        while (Math.max(o.outWidth, o.outHeight) / o.inSampleSize > 3000) o.inSampleSize *= 2;
+        Bitmap b;
+        try (InputStream in = getContentResolver().openInputStream(u)) { b = BitmapFactory.decodeStream(in, null, o); }
+        if (b == null) throw new IOException();
+        int putar = 0;
+        try (InputStream in = getContentResolver().openInputStream(u)) {
+            int a = in == null ? 0 : new ExifInterface(in).getAttributeInt(ExifInterface.TAG_ORIENTATION, 0);
+            putar = a == ExifInterface.ORIENTATION_ROTATE_90 ? 90 : a == ExifInterface.ORIENTATION_ROTATE_180 ? 180 : a == ExifInterface.ORIENTATION_ROTATE_270 ? 270 : 0;
+        } catch (IOException e) {
+            // tanpa keterangan arah: pakai apa adanya
+        }
+        if (putar != 0) {
+            Matrix m = new Matrix();
+            m.postRotate(putar);
+            b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        b.compress(Bitmap.CompressFormat.JPEG, 90, out);
+        return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
     }
 
     @SuppressWarnings("deprecation")
@@ -123,12 +181,12 @@ public class MainActivity extends Activity {
             ArrayList<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
             if (r != null && !r.isEmpty()) js("onFinFreeSpeech(" + JSONObject.quote(r.get(0)) + ")");
         } else if (code == SAVE) {
-            String text = saveText;
-            saveText = null;
-            if (result != RESULT_OK || data == null || data.getData() == null || text == null) return;
+            byte[] isi = saveData;
+            saveData = null;
+            if (result != RESULT_OK || data == null || data.getData() == null || isi == null) return;
             try (OutputStream o = getContentResolver().openOutputStream(data.getData(), "wt")) {
                 if (o == null) throw new IOException();
-                o.write(text.getBytes(StandardCharsets.UTF_8));
+                o.write(isi);
                 toast("File tersimpan");
             } catch (IOException e) {
                 toast("File gagal disimpan. Coba lokasi lain.");
@@ -172,6 +230,7 @@ public class MainActivity extends Activity {
 
         private String mime(String p) {
             if (p.endsWith(".svg")) return "image/svg+xml";
+            if (p.endsWith(".mp3")) return "audio/mpeg";
             if (p.endsWith(".html")) return "text/html";
             if (p.endsWith(".js")) return "text/javascript";
             if (p.endsWith(".css")) return "text/css";
@@ -193,7 +252,7 @@ public class MainActivity extends Activity {
             String[] types = p.getAcceptTypes();
             boolean image = types.length > 0 && types[0].startsWith("image/");
             Intent pick = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(image ? "image/*" : "*/*");
-            Intent chooser = Intent.createChooser(pick, image ? "Foto struk" : "Pilih file cadangan");
+            Intent chooser = Intent.createChooser(pick, image ? "Pilih gambar" : "Pilih file cadangan");
             if (image) {
                 PhotoProvider.file(MainActivity.this).delete();
                 Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, PhotoProvider.URI);
@@ -273,6 +332,28 @@ public class MainActivity extends Activity {
             open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/afreshialaff/finfree/releases/latest")));
         }
 
+        /** Untuk panduan Catatan bersama; dibuka oleh browser. */
+        @JavascriptInterface
+        public void openFirebase() {
+            open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://console.firebase.google.com/")));
+        }
+
+        /** Isi menu Bagikan sebagai JSON {text}, {img} (JPEG base64), atau {err}; kosong bila tidak ada. Hanya bisa diambil sekali. */
+        @JavascriptInterface
+        public String shared() {
+            Intent i = ambilBagikan();
+            if (i == null) return "";
+            try {
+                if (i.getType() != null && i.getType().startsWith("image/")) {
+                    try { return new JSONObject().put("img", bacaGambar(i)).toString(); } catch (IOException | RuntimeException e) { return new JSONObject().put("err", 1).toString(); }
+                }
+                CharSequence t = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
+                return new JSONObject().put("text", t == null ? "" : t.toString()).toString();
+            } catch (JSONException e) {
+                return "";
+            }
+        }
+
         private void open(Intent i) {
             runOnUiThread(() -> {
                 try { startActivity(i); } catch (ActivityNotFoundException e) { toast("Tidak ada aplikasi di HP ini yang bisa membuka halaman itu."); }
@@ -334,10 +415,20 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        @SuppressWarnings("deprecation")
         public void saveFile(String name, String mime, String text) {
+            simpan(name, mime, text.getBytes(StandardCharsets.UTF_8));
+        }
+
+        /** Berkas biner (PDF, Excel) dikirim sebagai base64. */
+        @JavascriptInterface
+        public void saveBytes(String name, String mime, String base64) {
+            simpan(name, mime, Base64.decode(base64, Base64.DEFAULT));
+        }
+
+        @SuppressWarnings("deprecation")
+        private void simpan(String name, String mime, byte[] isi) {
             runOnUiThread(() -> {
-                saveText = text;
+                saveData = isi;
                 try {
                     startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, name), SAVE);
                 } catch (ActivityNotFoundException e) {

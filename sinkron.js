@@ -1,5 +1,5 @@
 /* Catatan bersama lewat Firebase Realtime Database.
-   - Tiap dompet, transaksi, target, tagihan, dan anggaran adalah satu butir dengan waktu ubah; yang terbaru menang.
+   - Tiap dompet, transaksi, target, tagihan, kategori, dan anggaran adalah satu butir dengan waktu ubah; yang terbaru menang.
    - Isi dan nama butir dikunci dengan AES-GCM dan HMAC dari rahasia di kode undangan. Server hanya melihat teks acak.
    - Alamat database ikut di kode undangan, jadi tidak pernah tertulis di kode aplikasi. */
 (function (root) {
@@ -23,10 +23,10 @@
     return (b >>> 0).toString(16).padStart(8, '0') + (a >>> 0).toString(16).padStart(8, '0');
   }
 
-  const LARIK = { w: 'wallets', x: 'tx', g: 'goals', b: 'bills' };
+  const LARIK = { w: 'wallets', x: 'tx', g: 'goals', b: 'bills', k: 'kat' };
   function butir(S) {
     const o = {};
-    Object.keys(LARIK).forEach(j => S[LARIK[j]].forEach(v => { o[j + ':' + v.id] = v; }));
+    Object.keys(LARIK).forEach(j => (S[LARIK[j]] || []).forEach(v => { o[j + ':' + v.id] = v; }));
     Object.keys(S.budgets).forEach(k => { o['u:' + k] = S.budgets[k]; });
     return o;
   }
@@ -56,7 +56,7 @@
     terima.forEach(([k, j, id, v]) => {
       ubah = true;
       if (j === 'u') { if (v === null) delete S.budgets[id]; else S.budgets[id] = v; return; }
-      const a = S[LARIK[j]], i = a.findIndex(x => x.id === id);
+      const a = S[LARIK[j]] || (S[LARIK[j]] = []), i = a.findIndex(x => x.id === id);
       if (v === null) { if (j === 'w' || j === 'g') hapus.push([k, j, id]); else if (i >= 0) a.splice(i, 1); return; }
       if (i < 0) a.push(v); else { Object.keys(a[i]).forEach(q => { if (!(q in v)) delete a[i][q]; }); Object.assign(a[i], v); } // objek yang sama, supaya dialog yang terbuka tetap merujuk data benar
     });
@@ -180,7 +180,7 @@
     }
     async function ikut(kode) {
       const s = { ...kode, base: {}, kirim: {} }, kk = await siap(s), o = await minta(url(s, kk.ruang)); if (!o) return false;
-      const d = await bukaSemua(kk, o), baru = { wallets: [], tx: [], goals: [], bills: [], budgets: {}, sync: s };
+      const d = await bukaSemua(kk, o), baru = { wallets: [], tx: [], goals: [], bills: [], kat: [], budgets: {}, sync: s };
       gabung(baru, d, Date.now(), cek); if (!baru.wallets.length) return false;
       Object.assign(ambil(), baru); simpan(); sambung(); return true;
     }

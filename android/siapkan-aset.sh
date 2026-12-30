@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 A=android/app/src/main/assets/web
 rm -rf "$A" && mkdir -p "$A/ocr" "$A/font" android/app/src/main/res/drawable-nodpi
-cp index.html style.css app.js merek.js kucing.js parser.js sinkron.js ./*.webp icon-192.png "$A/" && cp -r logo "$A/"
+cp index.html style.css app.js merek.js kucing.js ikon.js suara.js laporan.js parser.js sinkron.js ./*.webp icon-192.png "$A/" && cp -r logo suara "$A/"
 cp icon-maskable.png android/app/src/main/res/drawable-nodpi/ikon_depan.png
 T=$(mktemp -d)
 (cd "$T" && npm init -y >/dev/null && npm install --silent --ignore-scripts tesseract.js@5.1.1 @tesseract.js-data/ind@1.0.0 @fontsource-variable/plus-jakarta-sans@6.0.1)

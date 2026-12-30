@@ -10,6 +10,8 @@
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            <!-- "Bagikan ke FinFree": teks notifikasi atau gambar bukti transfer. Hasilnya selalu dicek pengguna sebelum disimpan. -->
+            <intent-filter android:label="Catat di FinFree"><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /><data android:mimeType="image/*" /></intent-filter>
         </activity>
         <provider android:name=".PhotoProvider" android:authorities="id.finfree.app.foto" android:exported="false" android:grantUriPermissions="true" />
     </application>

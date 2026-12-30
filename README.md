@@ -8,12 +8,14 @@ Memakai Firebase Realtime Database milik Anda sendiri. Isi dikunci di HP (AES-GC
 
 1. Di https://console.firebase.google.com buat proyek, lalu buka Realtime Database dan pilih Create database (locked mode).
 2. Di tab Rules, ganti isinya dengan `aturan-firebase.json`, lalu Publish.
-3. Salin alamat database, buka FinFree > Pengaturan > Catatan bersama > Buat dan sambungkan.
+3. Salin alamat database, buka FinFree > Setelan > Catatan bersama > Buat dan sambungkan.
 4. Di HP kedua, tempelkan kode undangan di Gabung dengan kode.
+
+Langkah yang sama ada di aplikasi: Setelan > Panduan dua HP. Pakai versi yang sama di kedua HP supaya kategori buatan sendiri ikut terbaca.
 
 ## Dua APK
 
-- `finfree.apk`: unduhan utama, tanpa akses notifikasi.
+- `finfree.apk`: unduhan utama, tanpa akses notifikasi. Teks notifikasi bisa ditempel atau dikirim lewat menu Bagikan.
 - `finfree-notifikasi.apk`: bisa mencatat dari notifikasi bank. Play Protect memblokirnya bila dipasang dari browser, jadi pasang lewat kabel dengan `adb install -r finfree-notifikasi.apk`.
 
 Keduanya memakai ID dan tanda tangan yang sama, jadi bisa saling menimpa tanpa menghapus catatan.
@@ -26,3 +28,6 @@ Keduanya memakai ID dan tanda tangan yang sama, jadi bisa saling menimpa tanpa m
 - Tes pembaca kalimat dan struk: `node --test`
 - Maskot: foto `kucing.webp` yang digerakkan oleh `kucing.js` (kanvas 2D, tanpa WebGL). Dengan setelan kurangi gerak, fotonya diam.
 - Logo merek di folder `logo/`: [idn-finlogos](https://www.npmjs.com/package/idn-finlogos) 2.6.0 (CC BY-NC 4.0, hanya nonkomersial; varian satu warna adalah ubahan) dan [Simple Icons](https://simpleicons.org) 16.42.0 (CC0). Logo tetap milik pemegang mereknya; FinFree tidak terafiliasi dengan mereka.
+- Laporan PDF, Excel, dan CSV dibuat di perangkat oleh `laporan.js`, tanpa layanan luar.
+- Ikon garis di `ikon.js`: [Lucide](https://lucide.dev) 1.96.0 (ISC).
+- Suara kucing di folder `suara/`, semuanya CC0 dari OpenGameArt: [Kitten Mew](https://opengameart.org/content/kitten-mew) (AntumDeluge), [Cat Purr Meow](https://opengameart.org/content/cat-purr-meow) (Kerzoven), [Meow](https://opengameart.org/content/meow) (IgnasD). Bunyi transaksi disintesis oleh `suara.js`.

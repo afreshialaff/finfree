@@ -84,13 +84,30 @@ await J(`location.hash='#/cek';await W(700)`); shot('2-perlu-dicek');
 await J(`q('[data-act=takeall]').click();await W(100)`);
 cek('dua transaksi tersimpan dan antrean kosong', await J(`return G().tx.length===2&&!G().inbox.length&&FinFreeAndroid.pending()==='[]'`));
 
+// Profil, saldo, suara, kategori, laporan, dan menu Bagikan
+cek('profil dan setelan terpisah', await J(`location.hash='#/';await W(600);return q('.avatar').hash==='#/profil'&&!!q('.hero .top a[href="#/setelan"]')&&/20\\d\\d/.test(q('.hero .top small').textContent)`));
+cek('saldo disembunyikan dari beranda', await J(`q('.mata').click();await W(200);const a=G().hide&&/•/.test(q('.num.big').textContent);q('.mata').click();await W(200);return a&&!G().hide`));
+cek('suara kucing dan bunyi transaksi bisa diputar', await J(`const r=await fetch('suara/mungil.mp3'),b=await r.arrayBuffer(),c=new (window.AudioContext||webkitAudioContext)();const d=await c.decodeAudioData(b);c.close();q('.pet').click();return d.duration>.2`));
+await J(`location.hash='#/kategori';await W(500);q('[data-act=kat][data-t=out]:not([data-k])').click();await W(300);q('#d-n').value='Hewan';q('input[value="g:cat"]').click();q('#dlg form .primary').click();await W(500)`);
+cek('kategori sendiri tersimpan', await J(`return G().kat.length===1&&/Hewan/.test(q('main').textContent)&&!!q('main .garis svg')`)); shot('18-kategori');
+await tahan(async () => {
+  await J(`location.hash='#/laporan';await W(700);q('[data-act=laporan][data-v=pdf]').click()`); await W(4000);
+  const depan = sh('dumpsys activity activities | grep -m3 -i resumed'); shot('19-laporan');
+  cek('laporan PDF membuka penyimpan file Android', /documentsui/i.test(depan), depan); sh('input keyevent KEYCODE_BACK'); await W(800);
+});
+await tahan(async () => {
+  start(); await W(500); sh(`am start -n ${PKG}/${PKG}.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Pembayaran Rp 64.000 ke WARUNG UJI berhasil'`);
+  cek('teks dari menu Bagikan mengisi formulir', await until(() => J(`return location.hash==='#/catat'&&q('#f-amt')&&q('#f-amt').value==='64.000'`)), await J(`return location.hash+' '+(q('#f-amt')||{}).value`)); shot('20-bagikan');
+  await J(`location.hash='#/';await W(400)`);
+});
+
 // Tagihan, nuansa, dan kunci PIN
 await J(`location.hash='#/tagihan';await W(500);q('main [data-act=bill]').click();await W(300);q('#d-name').value='Listrik';q('#d-amt').value='450.000';q('#dlg form .primary').click();await W(500)`);
 cek('tagihan tersimpan dengan hitung mundur', await J(`const b=G().bills;return b.length===1&&b[0].amt===450000&&!!q('.lembar .pill').textContent`)); shot('11-tagihan');
 await J(`const g=G();g.wallets[0].name='BCA';g.wallets[1].name='GoPay';FinFreeAndroid.saveState(JSON.stringify(g));location.hash='#/dompet';location.reload()`).catch(() => {}); await W(2500);
 cek('logo bank tampil di kartu', await J(`const a=[...document.querySelectorAll('.tumpuk .lk img')];return a.length===2&&a.every(i=>i.naturalWidth>0)`)); shot('12-kartu');
 cek('saldo menempel di sisi kanan kartu', await J(`const b=q('.tumpuk .kb');return b.getBoundingClientRect().right-b.querySelector('.saldo').getBoundingClientRect().right<24`));
-await J(`location.hash='#/profil';await W(500);q('[data-act=nuansa][data-v=hutan]').click();await W(4500)`); shot('13-pengaturan');
+await J(`location.hash='#/setelan';await W(500);q('[data-act=nuansa][data-v=hutan]').click();await W(4500)`); shot('13-pengaturan');
 const PIN = `const pin=async s=>{for(const c of s){q('[data-pin="'+c+'"]').click();await W(250)}await W(400)};`;
 await J(PIN + `q('[data-act=pin]').click();await W(300);await pin('2580');await pin('2580')`);
 cek('kunci PIN tersimpan tanpa angka aslinya', await J(`const p=G().pin;return !!p&&p.hash.length===64&&!JSON.stringify(p).includes('"2580"')`));
@@ -111,13 +128,13 @@ shot('4-struk');
 });
 
 await tahan(async () => {
-await J(`location.hash='#/profil';await W(500);q('[data-act=backup]').click()`); await W(3000);
+await J(`location.hash='#/setelan';await W(500);q('[data-act=backup]').click()`); await W(3000);
 cek('cadangan membuka penyimpan file Android', /documentsui/i.test(sh('dumpsys activity activities | grep -m3 -i resumed')), sh('dumpsys activity activities | grep -m3 -i resumed'));
 shot('5-cadangan'); sh('input keyevent KEYCODE_BACK'); await W(800);
 });
 
 await tahan(async () => {
-start(); await W(800); await J(`location.hash='#/profil';await W(500);q('[data-act=update]').scrollIntoView({block:'center'});await W(300)`); shot('8-pembaruan');
+start(); await W(800); await J(`location.hash='#/setelan';await W(500);q('[data-act=update]').scrollIntoView({block:'center'});await W(300)`); shot('8-pembaruan');
 cek('nomor versi tampil', await J(`return /^1\\.0\\.\\d+$/.test(FinFreeAndroid.version())&&q('main').textContent.includes(FinFreeAndroid.version())`));
 await J(`q('[data-act=update]').click()`); await W(3500);
 const depan = sh('dumpsys activity activities | grep -m3 -i resumed'); shot('9-browser');
@@ -153,7 +170,7 @@ await tahan(async () => {
   start(); await connect(); await W(2000);
   await J(PIN + `if(!q('#lock').hidden)await pin('2580');await W(400)`);
   cek('versi ringan membuka catatan varian notifikasi', (await J(`return G().tx.length`)) >= 2);
-  cek('versi ringan tanpa menu notifikasi', await J(`let ada=FinFreeAndroid.readsNotif();for(const h of ['#/','#/profil','#/notif','#/cek']){location.hash=h;await W(600);ada=ada||!!q('[href="#/notif"],[data-act=access]')}return !ada`));
+  cek('versi ringan menjelaskan notifikasi tanpa meminta izinnya', await J(`let ada=FinFreeAndroid.readsNotif();for(const h of ['#/','#/setelan','#/cek','#/notif']){location.hash=h;await W(600);ada=ada||!!q('[data-act=access]')}return !ada&&!!q('#ftempel')`)); shot('17-notif-ringan');
   cek('versi ringan tidak menyatakan layanan notifikasi', !/NotifService|BIND_NOTIFICATION/.test(sh(`dumpsys package ${PKG}`)));
   await J(`location.hash='#/';await W(700)`); shot('16-ringan');
 });

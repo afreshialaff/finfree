@@ -9,5 +9,5 @@
         <item name="android:windowLightStatusBar">true</item>
     </style>
     <color name="latar">#EEF9FF</color>
-    <color name="ikon">#052659</color>
+    <color name="ikon">#C3E257</color>
 </resources>
