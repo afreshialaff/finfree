@@ -95,7 +95,7 @@ cek('suara kucing dan bunyi transaksi bisa diputar', await J(`const r=await fetc
 await tahan(async () => {
   await J(`const c=document.createElement('canvas');c.width=1000;c.height=1300;const g=c.getContext('2d');g.fillStyle='#5a4030';g.fillRect(0,0,1000,1300);g.translate(140,90);g.rotate(window._rot||.07);g.fillStyle='#f2efe9';g.fillRect(0,0,720,1080);g.fillStyle='#333';g.font='30px monospace';['           ALFAMART','      JL. MELATI NO 5 DEPOK','-----------------------------------','INDOMIE GRG 85   2   3,100    6,200','ULTRA MILK 250   1   7,500    7,500','   DISKON                    (500)','BIMOLI KLSK 1L   1  21,500   21,500','-----------------------------------','TOTAL DISKON                    500','TOTAL BELANJA                34,700','TUNAI                        50,000','KEMBALIAN                    15,300','TGL. 27-12-2026 18:22:10'].forEach((t,i)=>g.fillText(t,30,90+i*62));window._foto=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));const d=new DataTransfer();d.items.add(new File([window._foto],'struk.jpg',{type:'image/jpeg'}));const i=q('#receipt');i.files=d.files;i.dispatchEvent(new Event('change'));return true`);
   let ok = false; for (let i = 0; i < 60 && !ok; i++) { await W(3000); ok = await J(`return !!q('#scanmsg')&&!q('.busy')`); }
-  cek('struk terbaca: toko, barang, diskon, total', await J(`return q('#f-amt').value==='34.700'&&q('#f-disc').value==='500'&&q('#f-note').value==='Alfamart'&&document.querySelectorAll('.isi li').length===3&&!!q('.ptoko img[src="logo/alfamart.svg"]')`), await J(`return [q('#scanmsg').textContent,q('#f-amt').value,q('#f-disc').value,q('#f-note').value,(q('.isi')||{}).innerText]`)); shot('23-struk');
+  cek('struk terbaca: toko, barang, diskon, total', await J(`return q('#f-amt').value==='34.700,00'&&q('#f-disc').value==='500,00'&&q('#f-note').value==='Alfamart'&&document.querySelectorAll('.isi li').length===3&&!!q('.ptoko img[src="logo/alfamart.svg"]')`), await J(`return [q('#scanmsg').textContent,q('#f-amt').value,q('#f-disc').value,q('#f-note').value,(q('.isi')||{}).innerText]`)); shot('23-struk');
   cek('baris barang tidak saling tindih', await J(`const b=q('.isi li button'),r=b.getBoundingClientRect(),n=b.lastElementChild.getBoundingClientRect(),k=b.firstElementChild.getBoundingClientRect();return r.right-n.right<4&&k.right<=n.left+1&&document.documentElement.scrollWidth<=innerWidth`));
   await J(`location.hash='#/';await W(500)`);
 });
@@ -114,7 +114,8 @@ await tahan(async () => {
 });
 await tahan(async () => {
   start(); await W(500); sh(`am start -n ${PKG}/${PKG}.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Pembayaran Rp 64.000 ke WARUNG UJI berhasil'`);
-  cek('teks dari menu Bagikan mengisi formulir', await until(() => J(`return location.hash==='#/catat'&&q('#f-amt')&&q('#f-amt').value==='64.000'`)), await J(`return location.hash+' '+(q('#f-amt')||{}).value`)); shot('20-bagikan');
+  cek('teks dari menu Bagikan mengisi formulir', await until(() => J(`return location.hash==='#/catat'&&q('#f-amt')&&q('#f-amt').value==='64.000,00'`)), await J(`return location.hash+' '+(q('#f-amt')||{}).value`)); shot('20-bagikan');
+  cek('isian menerima dua angka di belakang koma', await until(() => J(`location.hash='#/catat';await W(500);const e=q('#f-amt');e.focus();e.value='15000.';e.setSelectionRange(6,6);e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:'.'}));e.value+='75';e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:'5'}));e.blur();return e.value==='15.000,75'&&q('#savebtn').textContent.includes('15.000,75')`)));
   await J(`location.hash='#/';await W(400)`);
 });
 
@@ -129,18 +130,20 @@ const PIN = `const pin=async s=>{for(const c of s){q('[data-pin="'+c+'"]').click
 await J(PIN + `q('[data-act=pin]').click();await W(300);await pin('2580');await pin('2580')`);
 cek('kunci PIN tersimpan tanpa angka aslinya', await J(`const p=G().pin;return !!p&&p.hash.length===64&&!JSON.stringify(p).includes('"2580"')`));
 
+await tahan(async () => {
 sh(`am force-stop ${PKG}`); start(); await connect(); await W(2000);
 cek('PIN diminta saat dibuka lagi', await J(`return !q('#lock').hidden&&getComputedStyle(q('#app')).visibility==='hidden'`)); shot('14-kunci');
 cek('PIN salah ditolak', await J(PIN + `await pin('1111');return !q('#lock').hidden`));
 cek('PIN benar membuka catatan', await J(PIN + `await pin('2580');return q('#lock').hidden&&document.documentElement.dataset.nuansa==='hutan'`));
 cek('catatan tetap ada setelah aplikasi ditutup', (await J(`return G().tx.length`)) === 2);
 await J(`location.hash='#/';await W(700)`); shot('3-beranda');
+});
 
 await tahan(async () => {
 await J(`location.hash='#/catat';await W(500);const c=document.createElement('canvas');c.width=700;c.height=620;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,700,620);x.fillStyle='#111';x.font='34px sans-serif';
 ['TOKO CONTOH','Roti Tawar      15.000','Susu Segar      22.500','TOTAL           37.500','TUNAI           50.000','KEMBALI         12.500'].forEach((t,i)=>x.fillText(t,60,80+i*85));
 const b=await new Promise(r=>c.toBlob(r,'image/png')),d=new DataTransfer();d.items.add(new File([b],'struk.png',{type:'image/png'}));const f=q('#receipt');f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}))`);
-cek('struk terbaca tanpa internet', await until(() => J(`return q('#f-amt')&&q('#f-amt').value==='37.500'`), 90000), await J(`return [(q('#scanmsg')||{}).textContent,(q('#f-amt')||{}).value]`));
+cek('struk terbaca tanpa internet', await until(() => J(`return q('#f-amt')&&q('#f-amt').value==='37.500,00'`), 90000), await J(`return [(q('#scanmsg')||{}).textContent,(q('#f-amt')||{}).value]`));
 shot('4-struk');
 });
 

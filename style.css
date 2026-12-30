@@ -299,7 +299,7 @@ textarea.kode::placeholder { color: var(--muted); opacity: 1; font-family: var(-
 .pad { display: grid; grid-template-columns: repeat(3, 76px); gap: 10px 18px; } .pad button { height: 64px; border-radius: 22px; background: var(--utama-2); font: 600 1.5rem var(--display); } .pad .teks { background: none; font: 600 .9375rem var(--body); } .pad button:active { transform: scale(.95); } #lock :focus-visible { outline-color: var(--on-utama); }
 body.locked #app, body.locked #toast, body.locked #party { visibility: hidden; }
 
-.tanda { font-size: 1.75rem; font-weight: 700; letter-spacing: .06em; } .kode { width: 100%; border: 1px solid var(--ctl); border-radius: 14px; background: var(--card); padding: 10px 14px; font: 500 1rem/1.5 ui-monospace, Consolas, monospace; color: inherit; word-break: break-all; resize: none; } #tempel { word-break: normal; font-family: var(--body); }
+.sen { font-size: .55em; opacity: .8; letter-spacing: 0; } .tanda { font-size: 1.75rem; font-weight: 700; letter-spacing: .06em; } .kode { width: 100%; border: 1px solid var(--ctl); border-radius: 14px; background: var(--card); padding: 10px 14px; font: 500 1rem/1.5 ui-monospace, Consolas, monospace; color: inherit; word-break: break-all; resize: none; } #tempel { word-break: normal; font-family: var(--body); }
 /* WebView dan browser lama (Chromium sebelum 87): belum mengenal gap pada flex, grid pada tombol, clamp/max, dan clip-path path().
    Hanya aktif di mesin lama; mesin baru melewati seluruh blok ini. */
 /* Isi struk, pilihan kucing, pilihan huruf */
@@ -313,6 +313,7 @@ body.locked #app, body.locked #toast, body.locked #party { visibility: hidden; }
 .pkucing { display: flex; margin: -4px; } .pkucing button { flex: 1 1 0; min-width: 0; margin: 4px; padding: 8px 2px 10px; border: 2px solid var(--line); border-radius: 18px; background: var(--bg); font-size: .8125rem; font-weight: 600; cursor: pointer; } .pkucing img { display: block; width: 100%; max-width: 92px; height: auto; aspect-ratio: 1; margin: 0 auto 4px; }
 .phuruf { display: flex; flex-wrap: wrap; margin: -4px; } .phuruf button { flex: 1 1 140px; margin: 4px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 18px; background: var(--bg); text-align: left; cursor: pointer; } .phuruf b, .phuruf .contoh, .phuruf small { display: block; } .phuruf .contoh { font-size: 1.0625rem; white-space: nowrap; font-weight: 700; margin: 2px 0; } .phuruf small { color: var(--muted); }
 .pkucing [aria-pressed="true"], .phuruf [aria-pressed="true"] { border-color: var(--ink); background: var(--soft); }
+@media (max-width: 350px) { .saldo { padding: 5px 8px; font-size: .75rem; } .tabs a span { display: none; } }
 @supports not (inset: 0) {
   main { padding: 16px 18px 124px; }
   .hero, main > .band:first-child { margin: -16px -18px 0; padding: 16px 18px 0; } main > .band:first-child { padding-bottom: 20px; }

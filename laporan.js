@@ -2,11 +2,11 @@
    susun(S, pilihan) menghitung datanya; pdf(d), xlsx(d) mengembalikan Uint8Array, csv(d) mengembalikan teks. */
 (function (root) {
   'use strict';
-  const jumlah = (a, f) => a.reduce((x, y) => x + f(y), 0);
+  const sen = n => Math.round(n * 100) / 100 || 0, jumlah = (a, f) => sen(a.reduce((x, y) => x + f(y), 0));
   const BULAN = 'Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember'.split(' ');
   const tgl = s => { const [y, m, d] = s.split('-').map(Number); return `${d} ${BULAN[m - 1]} ${y}`; };
   const pendek = s => { const [y, m, d] = s.split('-').map(Number); return `${String(d).padStart(2, '0')} ${BULAN[m - 1].slice(0, 3)} ${y}`; };
-  const angka = n => { const s = String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+$)/g, '.'); return n < 0 ? '-' + s : s; };
+  const angka = n => { n = sen(n); const [a, b] = Math.abs(n).toFixed(2).split('.'), s = a.replace(/\B(?=(\d{3})+$)/g, '.') + ',' + b; return n < 0 ? '-' + s : s; };
   const rp = n => n < 0 ? '-Rp ' + angka(-n) : 'Rp ' + angka(n);
   const JENIS = { out: 'Pengeluaran', in: 'Pemasukan', move: 'Pindah saldo', save: 'Nabung', take: 'Ambil tabungan' };
 
@@ -18,10 +18,10 @@
     const kini = S.tx.filter(t => t.date >= o.dari && t.date <= o.sampai && terkait(t)).sort(urut), lalu = S.tx.filter(t => t.date < o.dari);
     const mut = (w, a) => ({ masuk: jumlah(a.filter(t => t.type === 'in' && t.wallet === w), t => t.amt), keluar: jumlah(a.filter(t => t.type === 'out' && t.wallet === w), t => t.amt),
       pindah: jumlah(a.filter(t => t.type === 'move'), t => (t.to === w ? t.amt : 0) - (t.wallet === w ? t.amt : 0)), tabung: jumlah(a.filter(t => (t.type === 'save' || t.type === 'take') && t.wallet === w), t => t.type === 'save' ? -t.amt : t.amt) });
-    const bersih = m => m.masuk - m.keluar + m.pindah + m.tabung;
-    const dompet = W.map(w => { const m = mut(w.id, kini), awal = w.init + bersih(mut(w.id, lalu)); return { nama: w.name, jenis: o.KINDS[w.kind], awal, ...m, akhir: awal + bersih(m) }; });
+    const bersih = m => sen(m.masuk - m.keluar + m.pindah + m.tabung);
+    const dompet = W.map(w => { const m = mut(w.id, kini), awal = sen(w.init + bersih(mut(w.id, lalu))); return { nama: w.name, jenis: o.KINDS[w.kind], awal, ...m, akhir: sen(awal + bersih(m)) }; });
     const total = ['awal', 'masuk', 'keluar', 'pindah', 'tabung', 'akhir'].reduce((x, k) => { x[k] = jumlah(dompet, d => d[k]); return x; }, {});
-    const kelompok = type => { const a = kini.filter(t => t.type === type && ada.has(t.wallet)), s = jumlah(a, t => t.amt), g = {}; a.forEach(t => { const k = kat(t); g[k] = g[k] || { nama: k, n: 0, total: 0 }; g[k].n++; g[k].total += t.amt; }); return Object.keys(g).map(k => ({ ...g[k], bagian: s ? g[k].total / s : 0 })).sort((x, y) => y.total - x.total); };
+    const kelompok = type => { const a = kini.filter(t => t.type === type && ada.has(t.wallet)), s = jumlah(a, t => t.amt), g = {}; a.forEach(t => { const k = kat(t); g[k] = g[k] || { nama: k, n: 0, total: 0 }; g[k].n++; g[k].total = sen(g[k].total + t.amt); }); return Object.keys(g).map(k => ({ ...g[k], bagian: s ? g[k].total / s : 0 })).sort((x, y) => y.total - x.total); };
     const tx = kini.map(t => { const sm = t.type === 'in' || t.type === 'take' || (t.type === 'move' && !ada.has(t.wallet)), sk = t.type === 'out' || t.type === 'save' || (t.type === 'move' && !ada.has(t.to)), g = t.goal && S.goals.find(x => x.id === t.goal);
       return { tgl: t.date, jam: t.time || '', jenis: JENIS[t.type], catatan: t.note || (g ? g.name : t.type === 'move' ? 'Pindah saldo' : kat(t)), kategori: kat(t), dompet: nama(t.wallet), ke: t.type === 'move' ? nama(t.to) : '', nominal: t.amt, masuk: sm ? t.amt : 0, keluar: sk ? t.amt : 0, hemat: t.disc || 0 }; });
     const hari = Math.round((Date.parse(o.sampai) - Date.parse(o.dari)) / 864e5) + 1, p = S.profil || {};
@@ -32,8 +32,8 @@
   function csv(d) {
     // awali rumus dengan kutip agar tidak dijalankan Excel
     const sel = v => { v = String(v == null ? '' : v); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
-    const K = ['Tanggal', 'Jam', 'Jenis', 'Catatan', 'Kategori', 'Dompet', 'Ke dompet', 'Nominal', 'Masuk', 'Keluar', 'Hemat voucher'];
-    return '\ufeffsep=;\r\n' + [K, ...d.tx.map(t => [t.tgl, t.jam, t.jenis, t.catatan, t.kategori, t.dompet, t.ke, t.nominal, t.masuk, t.keluar, t.hemat])].map(r => r.map(sel).join(';')).join('\r\n') + '\r\n';
+    const uang = n => String(n).replace('.', ','), K = ['Tanggal', 'Jam', 'Jenis', 'Catatan', 'Kategori', 'Dompet', 'Ke dompet', 'Nominal', 'Masuk', 'Keluar', 'Hemat voucher'];
+    return '\ufeffsep=;\r\n' + [K, ...d.tx.map(t => [t.tgl, t.jam, t.jenis, t.catatan, t.kategori, t.dompet, t.ke, uang(t.nominal), uang(t.masuk), uang(t.keluar), uang(t.hemat)])].map(r => r.map(sel).join(';')).join('\r\n') + '\r\n';
   }
 
   /* ---------- Excel ---------- */
@@ -50,7 +50,7 @@
   const kolom = i => (i >= 26 ? String.fromCharCode(64 + (i / 26 | 0)) : '') + String.fromCharCode(65 + i % 26);
   const seri = s => Math.round(Date.parse(s + 'T00:00:00Z') / 864e5) + 25569;
   // gaya sel: 0 biasa 1 judul 2 redup 3 kepala 4 rupiah 5 tanggal 6 persen 7 total teks 8 total rupiah 9 tebal 10 kepala kanan 11 bilangan
-  const GAYA = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;Rp&quot;\\ #,##0;[Red]\\-&quot;Rp&quot;\\ #,##0"/><numFmt numFmtId="165" formatCode="dd\\ mmm\\ yyyy"/></numFmts>
+  const GAYA = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="&quot;Rp&quot;\\ #,##0.00;[Red]\\-&quot;Rp&quot;\\ #,##0.00"/><numFmt numFmtId="165" formatCode="dd\\ mmm\\ yyyy"/></numFmts>
 <fonts count="5"><font><sz val="11"/><color rgb="FF1B1F12"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="18"/><color rgb="FF1B1F12"/><name val="Calibri"/><family val="2"/></font><font><sz val="11"/><color rgb="FF5C6250"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><color rgb="FF1B1F12"/><name val="Calibri"/><family val="2"/></font></fonts>
 <fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2B3219"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF4C8"/></patternFill></fill></fills>
 <borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFDADFCB"/></bottom><diagonal/></border><border><left/><right/><top style="medium"><color rgb="FF2B3219"/></top><bottom/><diagonal/></border></borders>
@@ -69,7 +69,7 @@
     const X = [kepala('Tanggal', 'Jam', 'Jenis', 'Catatan', 'Kategori', 'Dompet', 'Ke dompet', '>Masuk', '>Keluar', '>Hemat voucher'), ...d.tx.map(x => [[seri(x.tgl), 5], [x.jam], [x.jenis], [x.catatan], [x.kategori], [x.dompet], [x.ke], x.masuk ? [x.masuk, 4] : ['', 4], x.keluar ? [x.keluar, 4] : ['', 4], x.hemat ? [x.hemat, 4] : ['', 4]])];
     const R = [[['Laporan keuangan', 1]], [[d.periode, 2]], [[[d.nama, d.lingkup, 'dibuat ' + d.dibuat].filter(Boolean).join(', '), 2]], [], kepala('Ringkasan', '>Nilai'),
       [['Saldo awal'], [t.awal, 4, `Dompet!C${nD + 1}`]], [['Pemasukan'], [t.masuk, 4, `Dompet!D${nD + 1}`]], [['Pengeluaran'], [t.keluar, 4, `Dompet!E${nD + 1}`]], [['Pindah saldo (bersih)'], [t.pindah, 4, `Dompet!F${nD + 1}`]], [['Masuk dan keluar tabungan (bersih)'], [t.tabung, 4, `Dompet!G${nD + 1}`]], [['Saldo akhir', 7], [t.akhir, 8, 'B6+B7-B8+B9+B10']], [],
-      kepala('Catatan lain', '>Nilai'), [['Selisih pemasukan dan pengeluaran'], [t.masuk - t.keluar, 4, 'B7-B8']], [['Rata-rata pengeluaran per hari'], [Math.round(t.keluar / d.hari), 4, `ROUND(B8/${d.hari},0)`]], [['Hemat dari voucher'], [d.hemat, 4]], [['Jumlah transaksi'], [d.tx.length, 11]]];
+      kepala('Catatan lain', '>Nilai'), [['Selisih pemasukan dan pengeluaran'], [sen(t.masuk - t.keluar), 4, 'B7-B8']], [['Rata-rata pengeluaran per hari'], [sen(t.keluar / d.hari), 4, `ROUND(B8/${d.hari},2)`]], [['Hemat dari voucher'], [d.hemat, 4]], [['Jumlah transaksi'], [d.tx.length, 11]]];
     const L = [['Ringkasan', lembar(R, [40, 24], { judul: 'FinFree, ' + d.periode })], ['Transaksi', lembar(X, [14, 8, 16, 34, 20, 18, 18, 17, 17, 17], { beku: 1, saring: `A1:J${X.length}`, rebah: true, judul: 'FinFree, ' + d.periode })], ['Kategori', lembar(K, [28, 20, 20, 12], { judul: 'FinFree, ' + d.periode })], ['Dompet', lembar(D, [24, 18, 18, 18, 18, 18, 18, 18], { beku: 1, rebah: true, judul: 'FinFree, ' + d.periode })]];
     const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', O = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', P = 'http://schemas.openxmlformats.org/package/2006/';
     return zip([['[Content_Types].xml', `${H}<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${L.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
@@ -100,7 +100,7 @@
     /** kol: [nama, lebar, kanan?]. baris: larik teks atau {t, c, b}. Kepala tabel diulang di tiap halaman. */
     function tabel(kol, baris, akhir) {
       const kepala = () => { bulat(M, y, IS, 20, 5, GELAP); let x = M; kol.forEach(([n, w, r]) => { teks(n, r ? x + w - 7 : x + 7, y + 13.5, 8, { b: 1, c: PUTIH, kanan: r, w: w - 10 }); x += w; }); y += 20; };
-      const satu = (r, i, tebal) => { if (y + 19 > TG - 56) { baru(); kepala(); } if (tebal) bulat(M, y + 2, IS, 20, 5, '.918 .957 .784'); else if (i % 2) kotak(M, y, IS, 18, MUDA); let x = M; r.forEach((s, j) => { const [, w, k] = kol[j], q = s && s.t !== undefined ? s : { t: s }; teks(q.t, k ? x + w - 7 : x + 7, y + (tebal ? 15.5 : 12.3), 8.5, { kanan: k, w: w - 10, c: q.c || TINTA, b: tebal || q.b }); x += w; }); y += tebal ? 26 : 18; };
+      const satu = (r, i, tebal) => { if (y + 19 > TG - 56) { baru(); kepala(); } if (tebal) bulat(M, y + 2, IS, 20, 5, '.918 .957 .784'); else if (i % 2) kotak(M, y, IS, 18, MUDA); let x = M; r.forEach((s, j) => { const [, w, k] = kol[j], q = s && s.t !== undefined ? s : { t: s }; let z = 8.5; if (k) while (z > 5 && luas(latin(q.t || ''), z, tebal || q.b) > w - 10) z -= .25; teks(q.t || '', k ? x + w - 7 : x + 7, y + (tebal ? 15.5 : 12.3), z, { kanan: k, w: w - 10, c: q.c || TINTA, b: tebal || q.b }); x += w; }); y += tebal ? 26 : 18; };
       perlu(64); kepala(); baris.forEach((r, i) => satu(r, i)); if (akhir) satu(akhir, 0, 1);
     }
     baru(); const t = d.total;
@@ -112,14 +112,14 @@
     y = 142; const kw = (IS - 30) / 4;
     [['Saldo awal', t.awal], ['Pemasukan', t.masuk, HIJAU], ['Pengeluaran', t.keluar, MERAH], ['Saldo akhir', t.akhir]].forEach(([n, v, c], i) => { const x = M + i * (kw + 10), s = rp(v); bulat(x, y, kw, 54, 8, i === 3 ? '.918 .957 .784' : MUDA); teks(n, x + 11, y + 20, 8.5, { c: REDUP }); let z = 13; while (z > 7 && luas(s, z, 1) > kw - 20) z -= .5; teks(s, x + 11, y + 40, z, { b: 1, c }); });
     y += 70; const sel = t.masuk - t.keluar;
-    teks(`${sel < 0 ? 'Pengeluaran lebih besar dari pemasukan' : 'Selisih pemasukan dan pengeluaran'}: ${rp(Math.abs(sel))}. Rata-rata pengeluaran ${rp(Math.round(t.keluar / d.hari))} per hari selama ${d.hari} hari.`, M, y + 4, 9.5, { c: REDUP, w: IS }); y += 12;
+    teks(`${sel < 0 ? 'Pengeluaran lebih besar dari pemasukan' : 'Selisih pemasukan dan pengeluaran'}: ${rp(Math.abs(sel))}.`, M, y + 4, 9.5, { c: REDUP, w: IS }); y += 14; teks(`Rata-rata pengeluaran ${rp(t.keluar / d.hari)} per hari selama ${d.hari} hari.`, M, y + 4, 9.5, { c: REDUP, w: IS }); y += 12;
     judul('Per dompet'); const w6 = (IS - 95) / 6, uang = v => ({ t: angka(v), c: v < 0 ? MERAH : TINTA });
     tabel([['Dompet', 95], ...['Saldo awal', 'Masuk', 'Keluar', 'Pindah saldo', 'Tabungan', 'Saldo akhir'].map(n => [n, w6, 1])], d.dompet.map(w => [w.nama, uang(w.awal), uang(w.masuk), uang(w.keluar), uang(w.pindah), uang(w.tabung), { ...uang(w.akhir), b: 1 }]), ['Total', uang(t.awal), uang(t.masuk), uang(t.keluar), uang(t.pindah), uang(t.tabung), uang(t.akhir)]);
     [['Pengeluaran per kategori', d.keluar, t.keluar], ['Pemasukan per kategori', d.masuk, t.masuk]].forEach(([n, a, s]) => { if (!a.length) return; judul(n);
       a.forEach(x => { perlu(24); teks(x.nama, M, y + 9, 9.5, { b: 1, w: 150 }); teks(`${x.n} transaksi`, M + 160, y + 9, 8.5, { c: REDUP }); bulat(M + 235, y + 3, 140, 7, 3.5, GARIS); if (x.bagian * 140 >= 7) bulat(M + 235, y + 3, 140 * x.bagian, 7, 3.5, '.345 .475 .110'); else if (x.bagian) kotak(M + 236, y + 4, 3, 5, '.345 .475 .110'); const p = Math.round(x.bagian * 100); teks(p ? p + '%' : '<1%', M + 407, y + 9, 9, { c: REDUP, kanan: 1 }); teks(rp(x.total), LB - M, y + 9, 9.5, { b: 1, kanan: 1 }); y += 21; });
       kotak(M, y, IS, .8, GARIS); teks('Total', M, y + 14, 9.5, { b: 1 }); teks(rp(s), LB - M, y + 14, 9.5, { b: 1, kanan: 1 }); y += 22; });
     judul(`Rincian ${d.tx.length} transaksi`);
-    if (d.tx.length) tabel([['Tanggal', 62], ['Catatan', 143], ['Kategori', 92], ['Dompet', 98], ['Masuk', 60, 1], ['Keluar', IS - 455, 1]], d.tx.map(x => [pendek(x.tgl), x.catatan, x.kategori || x.jenis, x.ke ? `${x.dompet} ke ${x.ke}` : x.dompet, { t: x.masuk ? angka(x.masuk) : '', c: HIJAU }, x.keluar ? angka(x.keluar) : x.masuk ? '' : { t: angka(x.nominal), c: REDUP }]));
+    if (d.tx.length) tabel([['Tanggal', 62], ['Catatan', 119], ['Kategori', 86], ['Dompet', 92], ['Masuk', 78, 1], ['Keluar', IS - 437, 1]], d.tx.map(x => [pendek(x.tgl), x.catatan, x.kategori || x.jenis, x.ke ? `${x.dompet} ke ${x.ke}` : x.dompet, { t: x.masuk ? angka(x.masuk) : '', c: HIJAU }, x.keluar ? angka(x.keluar) : x.masuk ? '' : { t: angka(x.nominal), c: REDUP }]));
     else teks('Tidak ada transaksi di periode ini.', M, y + 8, 9.5, { c: REDUP });
     hal.forEach((h, i) => { o = h; kotak(M, TG - 42, IS, .6, GARIS); teks('Dibuat dengan FinFree dari catatan pribadi, bukan dokumen resmi bank. Nominal dalam rupiah.', M, TG - 27, 8, { c: REDUP }); teks(`Halaman ${i + 1} dari ${hal.length}`, LB - M, TG - 27, 8, { c: REDUP, kanan: 1 }); });
     // susun berkas; tiap huruf satu bita (WinAnsi sama dengan Latin-1 untuk huruf yang dipakai)

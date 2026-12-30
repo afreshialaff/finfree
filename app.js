@@ -100,7 +100,7 @@
   // barang di struk: n nama, q jumlah, t harga sebelum diskon, d diskon barang itu
   function rapiIsi(a) {
     const bil = (x, b) => typeof x === 'number' && isFinite(x) && x >= b && x < 1e12;
-    if (!Array.isArray(a)) return undefined; a = a.filter(x => x && typeof x.n === 'string' && bil(x.t, 0)).slice(0, 150).map(x => ({ n: x.n.slice(0, 60), q: bil(x.q, 1) ? Math.round(x.q) : 1, t: Math.round(x.t), d: bil(x.d, 0) && x.d <= x.t ? Math.round(x.d) : 0 })); return a.length ? a : undefined;
+    if (!Array.isArray(a)) return undefined; a = a.filter(x => x && typeof x.n === 'string' && bil(x.t, 0)).slice(0, 150).map(x => ({ n: x.n.slice(0, 60), q: bil(x.q, 1) ? Math.round(x.q) : 1, t: Math.round(x.t * 100) / 100, d: bil(x.d, 0) && x.d <= x.t ? Math.round(x.d * 100) / 100 : 0 })); return a.length ? a : undefined;
   }
   function tidy(d) {
     const ok = x => x && typeof x.id === 'string' && typeof x.raw === 'string' && typeof x.note === 'string' && ['in', 'out', 'move'].includes(x.type) && x.amt > 0 && /^\d{4}-\d\d-\d\d$/.test(x.date);
@@ -146,12 +146,25 @@
   const keep = () => { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); };
 
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const nf = new Intl.NumberFormat('id-ID');
-  const rp = n => (n < 0 ? '-' : '') + 'Rp ' + nf.format(Math.abs(Math.round(n)));
+  const nf = new Intl.NumberFormat('id-ID'), nf2 = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const sen = n => Math.round(n * 100) / 100 || 0; // semua nominal dibulatkan ke dua angka di belakang koma, supaya jumlahnya tidak meleset
+  const rp = n => { n = sen(n); return (n < 0 ? '-' : '') + 'Rp\u00a0' + nf2.format(Math.abs(n)); };
   const short = n => n >= 1e6 ? nf.format(Math.round(n / 1e5) / 10) + 'jt' : n >= 1e3 ? nf.format(Math.round(n / 1e3)) + 'rb' : String(Math.round(n));
   const secret = n => S.hide ? 'Rp ••••••' : rp(n);
-  const digits = s => Math.min(parseInt(String(s).replace(/\D/g, '') || '0', 10), 1e12);
-  const group = n => n ? nf.format(n) : '';
+  const besar = n => S.hide ? secret(n) : rp(n).replace(/,\d\d$/, '<span class="sen">$&</span>'); // angka besar: sennya dibuat kecil
+  // isian uang memakai titik ribuan dan koma desimal: "15.000,50"
+  const digits = s => { const [a, b = ''] = String(s).split(','); return Math.min(+(a.replace(/\D/g, '') || 0) + +(b.replace(/\D/g, '') + '00').slice(0, 2) / 100, 1e12); };
+  const group = n => n ? nf2.format(n) : '', bulatkan = n => n ? nf.format(Math.round(n)) : '';
+  const tempelUang = s => { const m = /^(.*\d)[.,](\d{1,2})\D*$/.exec(s); return m ? m[1].replace(/\D/g, '') + ',' + m[2] : s.replace(/\D/g, ''); }; // "Rp 1,500.25" atau "1.500,25"
+  function rapikanUang(el, jenis, ketik) {
+    let v = el.value, p = el.selectionStart; const utuh = el.dataset.money === 'bulat';
+    if (jenis === 'insertFromPaste' || jenis === 'insertFromDrop') { v = tempelUang(v); p = v.length; }
+    else if (!/^delete/.test(jenis || '') && (ketik === '.' || p === v.length && ketik !== undefined) && v[p - 1] === '.' && !v.includes(',')) v = v.slice(0, p - 1) + ',' + v.slice(p); // papan angka sebagian HP hanya punya titik
+    if (utuh) v = v.split(',')[0]; const ekor = v.slice(p).replace(/[^\d,]/g, '').length, k = v.indexOf(',');
+    const a = (k < 0 ? v : v.slice(0, k)).replace(/\D/g, '').slice(0, 12), n = a ? nf.format(+a) : k < 0 ? '' : '0';
+    el.value = n + (k < 0 ? '' : ',' + v.slice(k).replace(/\D/g, '').slice(0, 2));
+    let q = el.value.length, m = ekor; while (q > 0 && m > 0) if (/[\d,]/.test(el.value[--q])) m--; el.setSelectionRange(q, q);
+  }
   const D = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
   const today = () => iso(new Date());
   const addDays = (s, n) => { const d = D(s); d.setDate(d.getDate() + n); return iso(d); };
@@ -160,12 +173,12 @@
   const monthName = ym => D(ym + '-01').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
   const shiftMonth = (ym, n) => { const d = D(ym + '-01'); d.setMonth(d.getMonth() + n); return iso(d).slice(0, 7); };
   const dayName = s => s === today() ? 'Hari ini' : s === addDays(today(), -1) ? 'Kemarin' : D(s).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', ...(s.slice(0, 4) === today().slice(0, 4) ? {} : { year: 'numeric' }) });
-  const sum = (a, f) => a.reduce((x, y) => x + f(y), 0);
+  const sum = (a, f) => sen(a.reduce((x, y) => x + f(y), 0));
   const wal = id => S.wallets.find(w => w.id === id);
   const goal = id => S.goals.find(g => g.id === id);
 
   const flow = id => sum(S.tx, t => (t.wallet === id ? (t.type === 'in' || t.type === 'take' ? t.amt : -t.amt) : 0) + (t.type === 'move' && t.to === id ? t.amt : 0));
-  const bal = w => w.init + flow(w.id);
+  const bal = w => sen(w.init + flow(w.id));
   const saved = id => sum(S.tx.filter(t => t.goal === id), t => t.type === 'save' ? t.amt : -t.amt);
   const ofMonth = (ym, type) => S.tx.filter(t => t.date.startsWith(ym) && (!type || t.type === type));
   const sorted = a => a.slice().sort((x, y) => (y.date + y.time + y.id).localeCompare(x.date + x.time + x.id));
@@ -217,8 +230,8 @@
       <p class="muted">Tulis, ucapkan, atau foto struknya. Catatan tersimpan di perangkat ini, tanpa akun.</p>
       <form id="start" class="stack" novalidate><div class="field"><label for="w-name">Nama panggilan</label><input id="w-name" autocomplete="given-name" maxlength="30" placeholder="Nama Anda"></div>
       <div class="row"><div class="field" style="flex:1 1 130px"><label for="w-merek">Bank Anda</label><select id="w-merek"><option value="">Lainnya</option>${opsiMerek('bank')}</select></div><div class="field" style="flex:1 1 130px"><label for="w-dompet">E-wallet Anda</label><select id="w-dompet"><option value="">Lainnya</option>${opsiMerek('ewallet')}</select></div></div>
-      <div class="field"><label for="w-bank">Saldo rekening sekarang (Rp)</label><input id="w-bank" data-money inputmode="numeric" placeholder="0"></div>
-      <div class="field"><label for="w-cash">Uang tunai di dompet (Rp)</label><input id="w-cash" data-money inputmode="numeric" placeholder="0"></div>
+      <div class="field"><label for="w-bank">Saldo rekening sekarang (Rp)</label><input id="w-bank" data-money inputmode="decimal" placeholder="0,00"></div>
+      <div class="field"><label for="w-cash">Uang tunai di dompet (Rp)</label><input id="w-cash" data-money inputmode="decimal" placeholder="0,00"></div>
       <button class="btn primary wide">Buka catatan saya</button><button type="button" class="btn wide" data-act="demo">Lihat dengan data contoh</button><a class="btn wide" href="#/bersama">Gabung catatan bersama</a></form></main>`;
   }
 
@@ -230,7 +243,7 @@
       : b.safe >= 0 ? `Jatah aman hari ini <b>${secret(b.safe)}</b>` : `Lewat jatah hari ini <b>${secret(-b.safe)}</b>`;
     const kartu = S.wallets.slice().sort((x, y) => bal(y) - bal(x)).slice(0, 3).reverse(), tag = urut(), belum = sum(tag.filter(x => x.d.date.slice(0, 7) <= ym), x => x.b.amt), dekat = tag[0], jam = new Date().getHours();
     return `<main class="home"><section class="hero" aria-label="Saldo"><header class="top"><a class="icbtn avatar" href="#/profil" aria-label="Profil">${avatar()}</a><h1 tabindex="-1"><span class="sapa">${jam < 11 ? 'Selamat pagi' : jam < 15 ? 'Selamat siang' : jam < 19 ? 'Selamat sore' : 'Selamat malam'}${S.name ? ', ' + esc(S.name) : ''}</span><small>${D(t).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</small></h1><a class="icbtn" href="#/setelan" aria-label="Setelan">${ic('atur')}</a></header>
-      <div class="lbl">Total saldo</div><button class="num big" data-act="hide" aria-label="${S.hide ? 'Saldo disembunyikan. Ketuk untuk melihat' : `Total saldo ${rp(total)}. Ketuk untuk menyembunyikan`}">${secret(total)}</button>
+      <div class="lbl">Total saldo</div><button class="num big" data-act="hide" aria-label="${S.hide ? 'Saldo disembunyikan. Ketuk untuk melihat' : `Total saldo ${rp(total)}. Ketuk untuk menyembunyikan`}">${besar(total)}</button>
       <button class="mata" data-act="hide">${ic(S.hide ? 'eye' : 'eyeoff')}${S.hide ? 'Lihat saldo' : 'Sembunyikan saldo'}</button>
       ${belum ? `<a class="kapsul" href="#/tagihan">Setelah tagihan bulan ini <b>${secret(total - belum)}</b>${ic('next')}</a>` : `<a class="kapsul" href="#/rencana">${safe}${ic('next')}</a>`}
       <button class="pet" data-act="pet" aria-label="Elus si meong">${cat(mood, !S.pose && !cemas)}</button>
@@ -363,44 +376,44 @@
     const ready = F.items.every(x => x.amt > 0);
     return `${F.items.length > 1 ? `<div class="chips wrap" role="group" aria-label="Transaksi yang terbaca">${F.items.map((x, i) => `<button type="button" class="chip" data-act="pick" data-i="${i}" aria-pressed="${i === F.i}"><span>${esc(x.note || 'Transaksi ' + (i + 1))}<small>${rp(x.amt)}</small></span></button>`).join('')}</div>${F.asal ? '<button type="button" class="btn" data-act="gabung">Gabung jadi satu catatan</button>' : ''}` : ''}
     <div class="card stack"><div class="seg" role="group" aria-label="Jenis transaksi">${Object.keys(TYPES).map(k => `<button type="button" ${press('type', k)}>${TYPES[k]}</button>`).join('')}</div>
-      <div><label class="flabel" for="f-amt">${d.type === 'in' ? 'Nominal yang diterima' : d.type === 'move' ? 'Nominal yang dipindah' : 'Nominal yang dibayar'}</label><div class="amount"><span>Rp</span><input id="f-amt" data-f="amt" data-money inputmode="numeric" autocomplete="off" placeholder="0" value="${group(d.amt)}"></div></div>
+      <div><label class="flabel" for="f-amt">${d.type === 'in' ? 'Nominal yang diterima' : d.type === 'move' ? 'Nominal yang dipindah' : 'Nominal yang dibayar'}</label><div class="amount"><span>Rp</span><input id="f-amt" data-f="amt" data-money inputmode="decimal" autocomplete="off" placeholder="0,00" value="${group(d.amt)}"></div></div>
       ${d.alts && d.alts.length ? `<div><p class="small muted" style="margin-bottom:6px">Bukan ini nominalnya? Pilih:</p><div class="chips wrap">${d.alts.map(a => `<button type="button" class="chip num" data-act="alt" data-v="${a}">${rp(a)}</button>`).join('')}</div></div>` : ''}
       ${d.isi && d.type === 'out' ? kartuIsi(d) : ''}
       <div class="field"><label for="f-note">Catatan</label><div class="catatan">${d.type === 'move' ? '' : tombolIkon(d)}<input id="f-note" data-f="note" maxlength="60" autocomplete="off" placeholder="Untuk apa?" value="${esc(d.note)}"></div></div>
       ${d.type === 'move' ? (S.wallets.length < 2 ? '<p class="note">Pindah saldo butuh dua dompet. Tambah dulu di halaman Dompet.</p>' : wallets('wallet', 'Dari') + wallets('to', 'Ke'))
         : wallets('wallet', d.type === 'in' ? 'Masuk ke' : 'Bayar dari') + `<div><p class="flabel" style="margin-bottom:6px">Kategori</p><div class="cats" role="group" aria-label="Kategori">${pilihKat(d.type, d.cat).map(c => `<button type="button" ${press('cat', c)}>${petakKat(d.type, c, 'i', '')}${cats[c]}</button>`).join('')}<button type="button" class="tambah" data-act="katbaru"><i>${ic('plus')}</i>Buat baru</button></div></div>`}
       <div class="row"><div class="field" style="flex:1 1 150px"><label for="f-date">Tanggal</label><input type="date" id="f-date" data-f="date" max="${today()}" value="${d.date}"></div>
-      ${d.type === 'out' ? `<div class="field" style="flex:1 1 150px"><label for="f-disc">Hemat voucher (opsional)</label><input id="f-disc" data-f="disc" data-money inputmode="numeric" autocomplete="off" placeholder="0" value="${group(d.disc)}"></div>` : ''}</div>
+      ${d.type === 'out' ? `<div class="field" style="flex:1 1 150px"><label for="f-disc">Hemat voucher (opsional)</label><input id="f-disc" data-f="disc" data-money inputmode="decimal" autocomplete="off" placeholder="0,00" value="${group(d.disc)}"></div>` : ''}</div>
       ${edit ? `<button type="button" class="btn danger" data-act="del" data-id="${edit}">${ic('trash')}Hapus transaksi</button>` : ''}</div>
     <p class="err" role="alert">${F.err || ''}</p>
     <div class="savebar"><button class="btn primary wide" id="savebtn" ${ready ? '' : 'disabled'}>${saveLabel()}</button></div>`;
   }
   /* Isi struk: tiap barang bisa diperbaiki, dihapus, atau dicatat sendiri-sendiri */
-  const jumlahIsi = d => { const kotor = sum(d.isi, x => x.t), potong = sum(d.isi, x => x.d), disc = Math.max(potong, d.disc || 0); return { kotor, potong, disc, bersih: kotor - disc + (d.biaya || 0) }; };
+  const jumlahIsi = d => { const kotor = sum(d.isi, x => x.t), potong = sum(d.isi, x => x.d), disc = Math.max(potong, d.disc || 0); return { kotor, potong, disc, bersih: sen(kotor - disc + (d.biaya || 0)) }; };
   function kartuIsi(d) {
-    const j = jumlahIsi(d), beda = d.amt - j.bersih, baris = (n, v, k = '') => `<div class="${k}"><dt>${n}</dt><dd class="num">${v}</dd></div>`;
+    const j = jumlahIsi(d), beda = sen(d.amt - j.bersih), baris = (n, v, k = '') => `<div class="${k}"><dt>${n}</dt><dd class="num">${v}</dd></div>`;
     return `<section class="isi" aria-label="Isi struk"><div class="head"><h3>${d.isi.length ? d.isi.length + ' barang di struk' : 'Isi struk'}</h3><button type="button" class="link" data-act="barang" data-i="-1">Tambah</button></div>
-      ${d.isi.length ? `<ul>${d.isi.map((x, i) => `<li><button type="button" data-act="barang" data-i="${i}" aria-label="Ubah ${esc(x.n)}, ${rp(x.t - x.d)}"><span><b>${esc(x.n)}</b><small>${x.q} x ${rp(Math.round(x.t / x.q))}${x.d ? ` <em>diskon ${rp(x.d)}</em>` : ''}</small></span><span class="num">${x.d ? `<s>${group(x.t)}</s>` : ''}${rp(x.t - x.d)}</span></button></li>`).join('')}</ul>
+      ${d.isi.length ? `<ul>${d.isi.map((x, i) => `<li><button type="button" data-act="barang" data-i="${i}" aria-label="Ubah ${esc(x.n)}, ${rp(x.t - x.d)}"><span><b>${esc(x.n)}</b><small>${x.q} x ${rp(x.t / x.q)}${x.d ? ` <em>diskon ${rp(x.d)}</em>` : ''}</small></span><span class="num">${x.d ? `<s>${group(x.t)}</s>` : ''}${rp(x.t - x.d)}</span></button></li>`).join('')}</ul>
       <dl>${baris('Harga barang', rp(j.kotor))}${j.disc ? baris('Diskon', '-' + rp(j.disc), 'good') : ''}${d.biaya ? baris(d.biaya < 0 ? 'Pembulatan' : 'Pajak dan layanan', rp(d.biaya)) : ''}${baris('Jumlah', rp(j.bersih), 'tot')}</dl>
       ${beda ? `<p class="note small">Nominal di atas ${beda > 0 ? 'lebih besar' : 'lebih kecil'} ${rp(Math.abs(beda))} dari jumlah barang. Periksa barang yang harganya keliru, atau <button type="button" class="link" data-act="pakaijumlah">pakai ${rp(j.bersih)}</button></p>` : ''}
       ${d.isi.length > 1 && !F.editId ? '<button type="button" class="btn" data-act="pisah">Catat per barang</button>' : ''}` : '<p class="small muted">Barangnya tidak terbaca. Tambah sendiri bila perlu, atau simpan totalnya saja.</p>'}</section>`;
   }
   function ubahBarang(i) {
     const d = F.items[F.i], x = d.isi[i], pasDulu = d.amt === jumlahIsi(d).bersih, ikut = () => { if (pasDulu || !d.amt) d.amt = Math.max(0, jumlahIsi(d).bersih); if (!d.isi.length) d.disc = d.disc || 0; paintForm(); };
-    ask({ title: x ? 'Ubah barang' : 'Tambah barang', ok: 'Simpan barang', fields: [{ k: 'n', label: 'Nama barang', val: x && x.n }, { k: 'q', label: 'Jumlah', type: 'money', val: x ? x.q : 1 }, { k: 't', label: 'Harga total sebelum diskon (Rp)', type: 'money', val: x ? x.t : 0 }, { k: 'd', label: 'Diskon barang ini (Rp)', type: 'money', val: x ? x.d : 0 }],
+    ask({ title: x ? 'Ubah barang' : 'Tambah barang', ok: 'Simpan barang', fields: [{ k: 'n', label: 'Nama barang', val: x && x.n }, { k: 'q', label: 'Jumlah', type: 'bulat', val: x ? x.q : 1 }, { k: 't', label: 'Harga total sebelum diskon (Rp)', type: 'money', val: x ? x.t : 0 }, { k: 'd', label: 'Diskon barang ini (Rp)', type: 'money', val: x ? x.d : 0 }],
       onOk(v) {
         if (!v.n) return 'Nama barang belum diisi.'; if (!v.t) return 'Harga belum diisi.'; if (v.d > v.t) return 'Diskon tidak boleh lebih besar dari harganya.';
         const lepas = Math.max(0, (d.disc || 0) - sum(d.isi, y => y.d)), y = { n: v.n.slice(0, 60), q: Math.min(9999, v.q || 1), t: v.t, d: v.d }; if (x) d.isi[i] = y; else d.isi.push(y);
-        d.disc = lepas + sum(d.isi, z => z.d); d.touched.isi = 1; ikut();
+        d.disc = sen(lepas + sum(d.isi, z => z.d)); d.touched.isi = 1; ikut();
       },
-      extra: x ? { label: 'Hapus barang', run() { d.isi.splice(i, 1); d.disc = Math.max(0, (d.disc || 0) - x.d); d.touched.isi = 1; ikut(); } } : null });
+      extra: x ? { label: 'Hapus barang', run() { d.isi.splice(i, 1); d.disc = sen(Math.max(0, (d.disc || 0) - x.d)); d.touched.isi = 1; ikut(); } } : null });
   }
   // satu struk jadi beberapa catatan. Selisih (diskon bersama, pajak) dibebankan ke barang termahal supaya totalnya tetap sama dengan struk
   function pisahkan() {
-    const d = F.items[F.i], bagi = d.isi.filter(x => x.t - x.d > 0).map(x => complete({ type: 'out', amt: x.t - x.d, disc: x.d, cat: guessCat(x.n.toLowerCase(), 'out') || d.cat, wallet: d.wallet, note: x.n, date: d.date }));
+    const d = F.items[F.i], bagi = d.isi.filter(x => x.t - x.d > 0).map(x => complete({ type: 'out', amt: sen(x.t - x.d), disc: x.d, cat: guessCat(x.n.toLowerCase(), 'out') || d.cat, wallet: d.wallet, note: x.n, date: d.date }));
     if (bagi.length < 2) return toast('Barangnya kurang dari dua.');
-    const besar = bagi.reduce((a, b) => b.amt > a.amt ? b : a), sisa = d.amt - sum(bagi, x => x.amt); if (besar.amt + sisa <= 0) return toast('Harga barangnya belum cocok dengan total. Perbaiki dulu.');
-    besar.amt += sisa; besar.disc += Math.max(0, (d.disc || 0) - sum(d.isi, x => x.d)); F.asal = F.items; F.items = bagi; F.i = 0; paintForm(); $('#form').scrollIntoView({ block: 'start' });
+    const besar = bagi.reduce((a, b) => b.amt > a.amt ? b : a), sisa = sen(d.amt - sum(bagi, x => x.amt)); if (besar.amt + sisa <= 0) return toast('Harga barangnya belum cocok dengan total. Perbaiki dulu.');
+    besar.amt = sen(besar.amt + sisa); besar.disc = sen(besar.disc + Math.max(0, (d.disc || 0) - sum(d.isi, x => x.d))); F.asal = F.items; F.items = bagi; F.i = 0; paintForm(); $('#form').scrollIntoView({ block: 'start' });
   }
   // cara bayar di struk dicocokkan dengan nama dompet
   function dompetStruk(b) {
@@ -430,7 +443,7 @@
   /* Rencana */
   function plan() {
     const b = budgetState(), day = pct(D(today()).getDate(), daysIn(today().slice(0, 7)));
-    return `<main>${top('Rencana', '', b.rows.length ? `<div><p class="small">${b.safe >= 0 ? 'Jatah aman hari ini' : 'Lewat jatah hari ini'}</p><p class="num lead">${secret(Math.abs(b.safe))}</p><p class="small">${b.left < 0 ? 'Anggaran lewat ' + rp(-b.left) : 'Sisa anggaran ' + rp(b.left) + ' untuk ' + b.days + ' hari'}</p></div>${cat(b.safe < 0 ? 'cemas' : 'senang')}` : '')}
+    return `<main>${top('Rencana', '', b.rows.length ? `<div><p class="small">${b.safe >= 0 ? 'Jatah aman hari ini' : 'Lewat jatah hari ini'}</p><p class="num lead">${besar(Math.abs(b.safe))}</p><p class="small">${b.left < 0 ? 'Anggaran lewat ' + rp(-b.left) : 'Sisa anggaran ' + rp(b.left) + ' untuk ' + b.days + ' hari'}</p></div>${cat(b.safe < 0 ? 'cemas' : 'senang')}` : '')}
     <section class="card"><div class="head"><h2>Anggaran ${monthName(today().slice(0, 7))}</h2>${b.rows.length ? '<button class="link" data-act="budget">Tambah</button>' : ''}</div>
       ${b.rows.length ? `<p class="small muted">Garis tegak menandai hari ini.</p><ul>${b.rows.map(r => `<li><button class="meter" data-act="budget" data-cat="${r.c}">${petakKat('out', r.c)}<span><span class="between"><b>${namaKat('out', r.c)}</b><span class="num">${rp(r.used)}</span></span><span class="bar ${r.used > r.max ? 'over' : ''}" style="display:block"><i style="width:${pct(r.used, r.max)}%"></i><u style="left:${day}%"></u></span><small class="${r.used > r.max ? 'warn' : 'muted'}">${r.used > r.max ? 'Lewat ' + rp(r.used - r.max) : 'Sisa ' + rp(r.max - r.used)} dari ${rp(r.max)}</small></span></button></li>`).join('')}</ul>`
       : empty('senang', 'Belum ada anggaran. Batasi satu kategori dulu, dan FinFree menghitung jatah aman per hari.', '<button class="btn primary" data-act="budget">Buat anggaran</button>')}</section>
@@ -445,7 +458,7 @@
   const isiKartu = (w, r) => `<span class="kbtengah">${w.kind === 'cash' ? '' : `<span class="chipset"></span>${ic('nirsentuh')}`}</span><span class="kbawah"><span><small>${esc(r.m && w.name.toLowerCase() !== r.m.n.toLowerCase() ? w.name : S.name || w.name)}</small>${w.last4 ? `<b class="num">•••• ${esc(w.last4)}</b>` : `<b>${KINDS[w.kind]}</b>`}</span>${w.net ? `<img class="net" src="logo/${w.net}${w.net === 'mastercard' ? '' : '-k'}.svg" alt="${JARINGAN[w.net]}">` : ''}</span>`;
   function walletsPage() {
     const open = wal(buka.kartu) ? buka.kartu : S.wallets[S.wallets.length - 1].id;
-    return `<main class="dompet">${dompetAtas(0, 'Total saldo kartu', `<p class="num lead">${secret(sum(S.wallets, bal))}</p>`, bulat('sembunyi', S.hide ? 'eyeoff' : 'eye', 'Sembunyikan saldo', `aria-pressed="${S.hide}"`) + `<a class="icbtn" href="#/catat/move" aria-label="Pindah saldo">${ic('move')}</a>` + bulat('wallet', 'plus', 'Tambah kartu'))}
+    return `<main class="dompet">${dompetAtas(0, 'Total saldo kartu', `<p class="num lead">${besar(sum(S.wallets, bal))}</p>`, bulat('sembunyi', S.hide ? 'eyeoff' : 'eye', 'Sembunyikan saldo', `aria-pressed="${S.hide}"`) + `<a class="icbtn" href="#/catat/move" aria-label="Pindah saldo">${ic('move')}</a>` + bulat('wallet', 'plus', 'Tambah kartu'))}
     <ul class="tumpuk">${S.wallets.map(w => { const r = rupa(w), o = w.id === open; return `<li class="lembar ${o ? 'open' : ''}"><button class="kb ${r.g ? 'gelap' : ''}" data-pola="${r.p}" style="--a:${r.a};--b:${r.b}" data-act="buka" data-jenis="kartu" data-id="${w.id}" aria-expanded="${o}" aria-label="${esc(w.name)}, ${secret(bal(w))}">
       <span class="kbatas">${logoKartu(w, r)}<span class="saldo num">${secret(bal(w))}</span></span>${o ? isiKartu(w, r) : ''}</button>
       ${o ? `<div class="lact"><button data-act="wallet" data-id="${w.id}">Ubah kartu</button><button data-act="mutasi" data-id="${w.id}">Lihat transaksi</button></div>` : ''}</li>`; }).join('')}</ul></main>`;
@@ -460,7 +473,7 @@
   function billsPage() {
     const list = urut(), open = bill(buka.tagihan) ? buka.tagihan : list.length ? list[list.length - 1].b.id : null, ym = today().slice(0, 7);
     const belum = sum(list.filter(x => x.d.date.slice(0, 7) <= ym), x => x.b.amt);
-    return `<main class="dompet">${dompetAtas(1, 'Tagihan bulanan', `<p class="num lead">${secret(sum(S.bills, b => b.amt))}<small>/bln</small></p>${list.length ? `<p class="small muted">${belum ? 'Belum dibayar ' + secret(belum) : 'Bulan ini sudah beres'}</p>` : ''}`, (list.length ? `<div class="seg ikon" role="group" aria-label="Cara lihat">${[['daftar', 'Daftar'], ['kalender', 'Kalender']].map(([k, n]) => `<button data-act="lihat" data-v="${k}" aria-pressed="${lihat === k}" aria-label="${n}">${ic(k)}</button>`).join('')}</div>` : '') + bulat('bill', 'plus', 'Tambah tagihan'))}
+    return `<main class="dompet">${dompetAtas(1, 'Tagihan bulanan', `<p class="num lead">${besar(sum(S.bills, b => b.amt))}<small>/bln</small></p>${list.length ? `<p class="small muted">${belum ? 'Belum dibayar ' + secret(belum) : 'Bulan ini sudah beres'}</p>` : ''}`, (list.length ? `<div class="seg ikon" role="group" aria-label="Cara lihat">${[['daftar', 'Daftar'], ['kalender', 'Kalender']].map(([k, n]) => `<button data-act="lihat" data-v="${k}" aria-pressed="${lihat === k}" aria-label="${n}">${ic(k)}</button>`).join('')}</div>` : '') + bulat('bill', 'plus', 'Tambah tagihan'))}
     ${!list.length ? `<section class="card">${empty('senang', 'Belum ada tagihan. Catat listrik, internet, atau langganan supaya si meong mengingatkan sebelum jatuh tempo.', '<button class="btn primary" data-act="bill">Tambah tagihan</button>')}</section>` : `
     ${lihat === 'kalender' ? kalender(ym) : ''}
     <ul class="tumpuk">${list.map(({ b, d }) => { const r = rupa(b), o = b.id === open; return `<li class="lembar tag ${o ? 'open' : ''}"><div class="kb" data-pola="${b.corak || 'polos'}" style="--a:${r.a};--b:${r.b}"><button class="lhead" data-act="buka" data-jenis="tagihan" data-id="${b.id}" aria-expanded="${o}">${ubin(r.k, b.cat)}<span class="lname"><b>${esc(b.name)}</b><small>${namaKat('out', b.cat)}</small></span><span class="lright"><span class="num">${secret(b.amt)}</span><small class="pill ${d.n <= 1 ? 'dekat' : ''}">${sisaHari(d.n)}</small></span></button>
@@ -501,8 +514,8 @@
   const segNav = on => `<nav class="seg" aria-label="Insight"><a href="#/insight" ${on ? '' : 'aria-current="page"'}>Statistik</a><a href="#/riwayat" ${on ? 'aria-current="page"' : ''}>Riwayat</a></nav>`;
   function series() {
     const n = daysIn(M), now = M === today().slice(0, 7) ? D(today()).getDate() : n, a = Array(n).fill(0);
-    ofMonth(M, 'out').forEach(t => { a[D(t.date).getDate() - 1] += t.amt; });
-    let c = 0; return { n, now, daily: a, cum: a.map(v => (c += v)).slice(0, now) };
+    ofMonth(M, 'out').forEach(t => { const i = D(t.date).getDate() - 1; a[i] = sen(a[i] + t.amt); });
+    let c = 0; return { n, now, daily: a, cum: a.map(v => (c = sen(c + v))).slice(0, now) };
   }
   function chart() {
     const s = series(), W = 520, H = 220, L = 46, R = 12, T = 12, B = 26, peak = s.cum[s.cum.length - 1];
@@ -531,7 +544,7 @@
     return `<main>${top('Insight', '', segNav(0) + monthNav())}
       <div class="kpis"><div>Keluar<span class="num">${secret(out)}</span></div><div>Masuk<span class="num good">${secret(inn)}</span></div><div class="key">Selisih<span class="num ${inn < out ? 'warn' : ''}">${secret(inn - out)}</span></div></div>
       ${!outs.length ? `<section class="card">${empty('ngantuk', `Tidak ada pengeluaran tercatat di ${monthName(M)}.`, cur ? '<a class="btn primary" href="#/catat">Catat transaksi</a>' : '')}</section>` : `
-      <section class="cincin"><div><p class="small">Total keluar ${monthName(M)}</p><p class="num lead">${secret(out)}</p></div>${cincin(by, out)}</section>
+      <section class="cincin"><div><p class="small">Total keluar ${monthName(M)}</p><p class="num lead">${besar(out)}</p></div>${cincin(by, out)}</section>
       <section class="card"><h2>${cmp}</h2>${chart()}</section>
       <section class="card"><h2 style="margin-bottom:6px">Ke mana uangnya pergi?</h2><ul>${by.map(([c, v]) => `<li class="meter">${petakKat('out', c)}<span><span class="between"><b>${OUT[c]}</b><span class="num">${secret(v)}</span></span><span class="bar" style="display:block"><i style="width:${pct(v, by[0][1])}%"></i></span><small class="muted">${Math.round(v / out * 100)}% dari pengeluaran</small></span></li>`).join('')}</ul></section>
       <div class="kpis" style="grid-template-columns:1fr 1fr"><div>Rata-rata per hari<span class="num">${secret(out / day)}</span><span class="muted">selama ${day} hari</span></div><div>Hari terboros<span class="num">${secret(s.daily[worst])}</span><span class="muted">tanggal ${worst + 1}</span></div></div>
@@ -761,10 +774,18 @@
     if (page !== 'catat' && page !== 'ubah' && !(page === 'cek' && arg)) F = null;
     const on = { tagihan: 'dompet', riwayat: 'insight', voucher: 'insight', ubah: 'insight', streak: '', cek: '', notif: 'x', profil: 'x', setelan: 'x', kategori: 'x', panduan: 'x', laporan: 'insight', bersama: 'x' }[page];
     app.innerHTML = view + `<nav class="tabs" aria-label="Utama">${TABS.map(([h, i, n]) => `<a href="${h}" aria-label="${n}" class="${i === 'plus' ? 'main' : ''}" ${h === '#/' + (on === undefined ? page : on) ? 'aria-current="page"' : ''}>${ic(i)}<span>${n}</span></a>`).join('')}</nav>`;
-    kepala();
+    kepala(); muatkan();
     if (focus) { scrollTo(0, 0); const h = $('h1'); if (h) h.focus({ preventScroll: true }); }
   }
   const go = h => { if (location.hash === h) render(true); else location.hash = h; };
+  // nominal panjang mengecil sampai muat satu baris, tidak pernah terpotong
+  function muatkan() {
+    document.querySelectorAll('.num.big, .num.lead, .kpis .num, #party .num').forEach(e => {
+      e.style.fontSize = ''; const w = e.matches('.big') ? e.parentNode : e, isi = x => { const c = getComputedStyle(x); return x.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); }, r = document.createRange(); r.selectNodeContents(e);
+      const ada = isi(w) - (w === e ? 0 : 16), perlu = r.getBoundingClientRect().width; if (ada > 0 && perlu > ada) e.style.fontSize = Math.max(10, Math.floor(parseFloat(getComputedStyle(e).fontSize) * ada / perlu * 10 - 1) / 10) + 'px';
+    });
+  }
+  window.addEventListener('resize', muatkan); if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', muatkan);
   // di HP, bilah status mengikuti kepala halaman yang gelap
   function kepala() { if (!BR || !BR.setHead) return; const g = !!$('.hero, main > .band:first-child') && innerWidth < 1000, cs = getComputedStyle(document.documentElement); BR.setHead(cs.getPropertyValue(g ? '--utama' : '--bg').trim(), g || document.documentElement.dataset.theme === 'dark'); }
   // di web tiap huruf diambil saat dibutuhkan; di APK semuanya sudah ada (font/font.css)
@@ -773,7 +794,7 @@
     const dark = S.theme === 'dark' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.documentElement.dataset.nuansa = S.nuansa; document.documentElement.dataset.huruf = S.huruf; muatHuruf(S.huruf); Kucing.pakai(S.kucing);
     const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(); if (BR && BR.setBars) BR.setBars(bg, dark);
-    $('meta[name=theme-color]').content = bg; kepala();
+    $('meta[name=theme-color]').content = bg; kepala(); muatkan();
   }
 
   /* ---------- Umpan balik ---------- */
@@ -787,7 +808,7 @@
   let partyT;
   const bunyikan = () => { if (S.bunyi) Suara.catat(S.bunyi, S.meong || 'mungil'); };
   function party(big, small, pose = 'koin') {
-    bunyikan(); const el = $('#party'); el.innerHTML = `${cat(pose)}<div class="num">${big}</div><p>${esc(small)}</p>`; el.hidden = false;
+    bunyikan(); const el = $('#party'); el.innerHTML = `${cat(pose)}<div class="num">${big.replace(/,\d\d$/, '<span class="sen">$&</span>')}</div><p>${esc(small)}</p>`; el.hidden = false; muatkan();
     clearTimeout(partyT); partyT = setTimeout(() => { el.hidden = true; }, 2300);
   }
   $('#party').onclick = () => { $('#party').hidden = true; };
@@ -795,14 +816,14 @@
   /* Dialog generik: fields = [{k,label,type:'text'|'money'|'select',val,opts}] */
   function ask({ title, text, fields = [], ok, danger, onOk, extra, lihat }) {
     const dlg = $('#dlg');
-    dlg.innerHTML = `<form class="stack" novalidate><h2 id="dlg-title">${esc(title)}</h2>${text ? `<p class="muted">${esc(text)}</p>` : ''}${lihat ? '<div class="pra" aria-hidden="true"></div>' : ''}${fields.map(f => f.type === 'ikon' ? kolomIkon(f) : f.type === 'corak' ? `<fieldset class="pcorak"><legend>${esc(f.label)}</legend><div>${[['', 'Otomatis'], ...Object.entries(CORAK)].map(([k, n]) => `<label><input type="radio" name="d-${f.k}" value="${k}" ${k === (f.val || '') ? 'checked' : ''}><i class="kb" data-pola="${k || 'x'}">${k ? '' : 'Auto'}</i><small>${n}</small></label>`).join('')}</div></fieldset>` : f.type === 'logo' ? `<fieldset class="plogo"><legend>${esc(f.label)}</legend><input type="search" class="search" data-saring aria-label="Cari ${esc(f.label.toLowerCase())}" placeholder="Cari, ${f.opts.length} pilihan" autocomplete="off"><p class="small muted kosong" hidden>Tidak ketemu. Pilih "Tanpa logo" lalu tulis namanya.</p><div>${[['', 'Otomatis'], ['-', 'Tanpa logo'], ...f.opts.map(k => [k, MEREK[k].n])].map(([k, n]) => `<label data-n="${esc(n.toLowerCase())}"><input type="radio" name="d-${f.k}" value="${k}" ${k === (f.val || '') ? 'checked' : ''}><i>${k && k !== '-' ? `<img src="logo/${k}.svg" alt="" loading="lazy">` : ic(k ? 'eyeoff' : 'check')}</i><small>${esc(n)}</small></label>`).join('')}</div></fieldset>` : f.type === 'color' ? `<fieldset class="warna"><legend>${esc(f.label)}</legend>${[['', 'Otomatis', ''], ...Object.entries(WARNA).map(([k, [n, c]]) => [k, n, c])].map(([k, n, c]) => `<label title="${n}"><input type="radio" name="d-${f.k}" value="${k}" aria-label="${n}" ${k === (f.val || '') ? 'checked' : ''}><i style="${c ? 'background:' + c : ''}">${c ? '' : 'Auto'}</i></label>`).join('')}</fieldset>` : `<div class="field"><label for="d-${f.k}">${esc(f.label)}</label>${f.type === 'select' ? `<select id="d-${f.k}">${f.opts.map(([v, n]) => `<option value="${v}" ${v === f.val ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : `<input id="d-${f.k}" ${f.type === 'money' ? 'data-money inputmode="numeric" placeholder="0"' : f.type === 'angka4' ? 'inputmode="numeric" maxlength="4" placeholder="1234"' : 'maxlength="40"'} autocomplete="off" value="${esc(f.type === 'money' ? group(f.val) : f.val || '')}">`}</div>`).join('')}
+    dlg.innerHTML = `<form class="stack" novalidate><h2 id="dlg-title">${esc(title)}</h2>${text ? `<p class="muted">${esc(text)}</p>` : ''}${lihat ? '<div class="pra" aria-hidden="true"></div>' : ''}${fields.map(f => f.type === 'ikon' ? kolomIkon(f) : f.type === 'corak' ? `<fieldset class="pcorak"><legend>${esc(f.label)}</legend><div>${[['', 'Otomatis'], ...Object.entries(CORAK)].map(([k, n]) => `<label><input type="radio" name="d-${f.k}" value="${k}" ${k === (f.val || '') ? 'checked' : ''}><i class="kb" data-pola="${k || 'x'}">${k ? '' : 'Auto'}</i><small>${n}</small></label>`).join('')}</div></fieldset>` : f.type === 'logo' ? `<fieldset class="plogo"><legend>${esc(f.label)}</legend><input type="search" class="search" data-saring aria-label="Cari ${esc(f.label.toLowerCase())}" placeholder="Cari, ${f.opts.length} pilihan" autocomplete="off"><p class="small muted kosong" hidden>Tidak ketemu. Pilih "Tanpa logo" lalu tulis namanya.</p><div>${[['', 'Otomatis'], ['-', 'Tanpa logo'], ...f.opts.map(k => [k, MEREK[k].n])].map(([k, n]) => `<label data-n="${esc(n.toLowerCase())}"><input type="radio" name="d-${f.k}" value="${k}" ${k === (f.val || '') ? 'checked' : ''}><i>${k && k !== '-' ? `<img src="logo/${k}.svg" alt="" loading="lazy">` : ic(k ? 'eyeoff' : 'check')}</i><small>${esc(n)}</small></label>`).join('')}</div></fieldset>` : f.type === 'color' ? `<fieldset class="warna"><legend>${esc(f.label)}</legend>${[['', 'Otomatis', ''], ...Object.entries(WARNA).map(([k, [n, c]]) => [k, n, c])].map(([k, n, c]) => `<label title="${n}"><input type="radio" name="d-${f.k}" value="${k}" aria-label="${n}" ${k === (f.val || '') ? 'checked' : ''}><i style="${c ? 'background:' + c : ''}">${c ? '' : 'Auto'}</i></label>`).join('')}</fieldset>` : `<div class="field"><label for="d-${f.k}">${esc(f.label)}</label>${f.type === 'select' ? `<select id="d-${f.k}">${f.opts.map(([v, n]) => `<option value="${v}" ${v === f.val ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : `<input id="d-${f.k}" ${f.type === 'money' ? 'data-money inputmode="decimal" placeholder="0,00"' : f.type === 'bulat' ? 'data-money="bulat" inputmode="numeric" placeholder="0"' : f.type === 'angka4' ? 'inputmode="numeric" maxlength="4" placeholder="1234"' : 'maxlength="40"'} autocomplete="off" value="${esc(f.type === 'money' ? group(f.val) : f.val || '')}">`}</div>`).join('')}
       <p class="err" role="alert"></p><div class="row"><button type="button" class="btn" data-x>Batal</button><button class="btn ${danger ? 'danger' : 'primary'}">${esc(ok)}</button></div>${extra ? `<button type="button" class="btn danger" data-extra>${esc(extra.label)}</button>` : ''}</form>`;
     // memilih logo sekaligus mengisi nama, selama nama itu belum diketik sendiri
     dlg.querySelectorAll('.plogo input[type=radio]').forEach(x => { x.onchange = () => { const n = $('#d-name'), k = $('#d-kind'), m = MEREK[x.value]; if (!m) return; if (!n.value || Object.values(MEREK).some(y => y.n === n.value)) n.value = m.n; if (k && m.j) k.value = m.j; }; });
     const terpilih = dlg.querySelector('.plogo input:checked'); if (terpilih) setTimeout(() => { const d = terpilih.closest('.plogo > div'); d.scrollTop = terpilih.closest('label').offsetTop - 90; }, 0);
     dlg.querySelectorAll('[data-saring]').forEach(x => { x.oninput = () => { const f = x.closest('fieldset'), q = x.value.trim().toLowerCase(); let n = 0; f.querySelectorAll('label[data-n]').forEach(l => { l.hidden = !!q && !l.dataset.n.includes(q); if (!l.hidden) n++; }); const k = f.querySelector('.kosong'); if (k) k.hidden = n > 0; }; x.onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); }; });
     dlg.querySelectorAll('[data-tab]').forEach(x => { x.onclick = () => { const f = x.closest('fieldset'); f.querySelectorAll('[data-tab]').forEach(y => y.setAttribute('aria-pressed', y === x)); f.querySelectorAll('[data-isi]').forEach(y => { y.hidden = y.dataset.isi !== x.dataset.tab; }); }; });
-    const isian = () => { const v = {}; fields.forEach(f => { const p = dlg.querySelector(`[name=d-${f.k}]:checked`), x = ['color', 'logo', 'corak', 'ikon'].includes(f.type) ? (p ? p.value : '') : $('#d-' + f.k).value; v[f.k] = f.type === 'money' ? digits(x) : x.trim(); }); return v; };
+    const isian = () => { const v = {}; fields.forEach(f => { const p = dlg.querySelector(`[name=d-${f.k}]:checked`), x = ['color', 'logo', 'corak', 'ikon'].includes(f.type) ? (p ? p.value : '') : $('#d-' + f.k).value; v[f.k] = f.type === 'money' || f.type === 'bulat' ? digits(x) : x.trim(); }); return v; };
     const contoh = () => { if (lihat) dlg.querySelector('.pra').innerHTML = lihat(isian()); }; contoh(); dlg.querySelector('form').addEventListener('input', () => setTimeout(contoh, 0)); dlg.querySelector('form').addEventListener('change', () => setTimeout(contoh, 0));
     dlg.querySelector('[data-x]').onclick = () => dlg.close();
     if (extra) dlg.querySelector('[data-extra]').onclick = () => { dlg.close(); extra.run(); };
@@ -833,7 +854,7 @@
         if (v.last4 && !/^\d{4}$/.test(v.last4)) return 'Isi tepat 4 angka terakhir, atau kosongkan.';
         const rupaBaru = { color: v.color || undefined, corak: v.corak || undefined, brand: v.brand || undefined, net: v.net || undefined, last4: v.last4 || undefined };
         if (S.wallets.some(x => x.id !== id && x.name.toLowerCase() === v.name.toLowerCase())) return 'Nama ini sudah dipakai dompet lain.';
-        if (w) { const keep = v.bal === Math.max(0, bal(w)); Object.assign(w, { name: v.name, kind: v.kind, ...rupaBaru }); if (!keep) w.init = v.bal - flow(id); }
+        if (w) { const keep = v.bal === Math.max(0, bal(w)); Object.assign(w, { name: v.name, kind: v.kind, ...rupaBaru }); if (!keep) w.init = sen(v.bal - flow(id)); }
         else { const n = { id: uid(), name: v.name, kind: v.kind, init: v.bal, ...rupaBaru }; S.wallets.push(n); buka.kartu = n.id; }
         commit('Dompet disimpan');
       },
@@ -1075,9 +1096,12 @@
     }
     const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act](b);
   });
+  // selesai mengisi: tampilkan dua angka di belakang koma. Mulai mengisi: buang ",00" supaya mudah disambung
+  document.addEventListener('focusout', e => { const el = e.target; if (el.dataset && 'money' in el.dataset) el.value = (el.dataset.money === 'bulat' ? bulatkan : group)(digits(el.value)); });
+  document.addEventListener('focusin', e => { const el = e.target; if (el.dataset && 'money' in el.dataset) el.value = el.value.replace(/,00$/, ''); });
   document.addEventListener('input', e => {
     const el = e.target;
-    if ('money' in el.dataset) { const tail = el.value.slice(el.selectionStart).replace(/\D/g, '').length; el.value = group(digits(el.value)); let p = el.value.length, n = tail; while (p > 0 && n > 0) if (/\d/.test(el.value[--p])) n--; el.setSelectionRange(p, p); }
+    if ('money' in el.dataset) rapikanUang(el, e.inputType, e.data);
     if (el.dataset.f && F) {
       const d = F.items[F.i], k = el.dataset.f; d[k] = 'money' in el.dataset ? digits(el.value) : el.value; d.touched[k] = 1;
       if (k === 'note' && !d.touched.cat && d.type !== 'move') { const c = memoryCat(d.note.trim(), d.type) || guessCat(d.note.toLowerCase(), d.type); if (c && c !== d.cat) { d.cat = c; document.querySelectorAll('[data-set=cat]').forEach(x => x.setAttribute('aria-pressed', x.dataset.val === c)); } }

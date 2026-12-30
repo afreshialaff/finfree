@@ -8,6 +8,7 @@
   const SLANG = { goceng: 5000, ceban: 10000, noban: 20000, goban: 50000, gocap: 50000, cepek: 100000 };
   const BULAN = ['jan', 'feb', 'mar', 'apr', 'mei', 'jun', 'jul', 'agu', 'sep', 'okt', 'nov', 'des'];
 
+  const sen = n => Math.round(n * 100) / 100; // nominal: dua angka di belakang koma
   const pad = n => String(n).padStart(2, '0');
   const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
@@ -51,11 +52,11 @@
     while ((m = re.exec(s))) {
       const raw = m[2], unit = m[3] || '';
       let v = /^\d{1,3}([.,]\d{3})+(,\d{1,2})?$/.test(raw)
-        ? parseInt(raw.replace(/,\d{1,2}$/, '').replace(/[.,]/g, ''), 10)
+        ? +raw.replace(/,\d{1,2}$/, '').replace(/[.,]/g, '') + +('0.' + ((/^.*\d{3},(\d{1,2})$/.exec(raw) || [])[1] || '0'))
         : parseFloat(raw.replace(',', '.'));
       if (/^(ribu|rebu|rb|k)/.test(unit)) v *= 1e3;
       if (/^(juta|jt)/.test(unit)) v *= 1e6;
-      const cur = { value: Math.round(v), start: m.index, end: m.index + m[0].length, strong: !!unit || !!m[1] || v >= 1000, juta: /^(juta|jt)/.test(unit) };
+      const cur = { value: sen(v), start: m.index, end: m.index + m[0].length, strong: !!unit || !!m[1] || v >= 1000, juta: /^(juta|jt)/.test(unit) };
       const prev = list[list.length - 1];
       // "1 juta 500 ribu"
       if (prev && prev.juta && cur.strong && cur.value < 1e6 && /^\s*$/.test(s.slice(prev.end, cur.start))) {
@@ -257,11 +258,11 @@
       return d * 2 >= t.replace(/[.,]/g, '').length && /^\d{1,3}(?:[.,]\d{3})+$/.test(u) ? u : m.replace(/(\d)\s?([.,])\s?(\d{3})(?!\d)/g, '$1$2$3');
     });
   }
-  const UANG = /(^|[\s(:=xX@*RrPp-])([-(]?)\s?(?:rp\.?\s?)?(\d{1,3}(?:[.,]\d{3})+|\d{3,7})(?:[.,]\d{2})?(?=$|[\s)=xX*-]|[.,](?:\s|$))/gi;
+  const UANG = /(^|[\s(:=xX@*RrPp-])([-(]?)\s?(?:rp\.?\s?)?(\d{1,3}(?:[.,]\d{3})+|\d{3,7})(?:[.,](\d{2}))?(?=$|[\s)=xX*-]|[.,](?:\s|$))/gi;
   function uang(l) {
     const r = []; let m; UANG.lastIndex = 0;
     while ((m = UANG.exec(l))) {
-      const v = parseInt(m[3].replace(/[.,]/g, ''), 10), i = m.index + m[1].length;
+      const v = +m[3].replace(/[.,]/g, '') + +(m[4] || 0) / 100, i = m.index + m[1].length;
       if (v >= 50) r.push({ v, i, minus: /[-(]/.test(m[2]) || /[-(]\s?$/.test(l.slice(0, i)), pisah: /[.,]/.test(m[3]) });
       UANG.lastIndex = m.index + m[0].length;
     }
@@ -297,11 +298,11 @@
       if (j === 'sub') { if (akhir && akhir.v >= 100) { v.sub = v.sub || akhir.v; selesai = true; } gantung = ''; return; }
       if (j === 'totaldisk') { if (akhir) v.disk = Math.max(v.disk, akhir.v); if (items.length) selesai = true; return; }
       if (j === 'kembali') { if (akhir) v.kembali = akhir.v; selesai = true; return; }
-      if (j === 'bayar') { cara = cara || l; if (akhir) v.bayar += akhir.v; if (items.length) selesai = true; return; }
-      if (j === 'biaya') { if (akhir && !/=|\bdpp|\bdasar/i.test(l) && !(akhir.minus && /ppn|pajak|tax/i.test(l)) && (akhir.pisah || akhir.v < 1e5)) v.biaya += akhir.minus ? -akhir.v : akhir.v; return; }
+      if (j === 'bayar') { cara = cara || l; if (akhir) v.bayar = sen(v.bayar + akhir.v); if (items.length) selesai = true; return; }
+      if (j === 'biaya') { if (akhir && !/=|\bdpp|\bdasar/i.test(l) && !(akhir.minus && /ppn|pajak|tax/i.test(l)) && (akhir.pisah || akhir.v < 1e5)) v.biaya = sen(v.biaya + (akhir.minus ? -akhir.v : akhir.v)); return; }
       if (j === 'diskon' || (akhir && akhir.minus && items.length && !selesai && !/[a-z]{4}/i.test(l.replace(/rp|idr/gi, '')))) {
         if (!akhir) return;
-        const t = items[items.length - 1]; if (t && !selesai && akhir.v < t.total + 1) t.disc += akhir.v; else v.lepas = (v.lepas || 0) + akhir.v; return;
+        const t = items[items.length - 1]; if (t && !selesai && akhir.v < t.total + 1) t.disc = sen(t.disc + akhir.v); else v.lepas = sen((v.lepas || 0) + akhir.v); return;
       }
       if (selesai || !u.length) { gantung = !selesai && /[a-z]{3}/i.test(l) && n > 0 ? l : ''; return; }
       if (/\d{1,2}[-/.:]\d{2}[-/.:]\d{2,4}|\b\d{1,2}[ -](jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)[a-z]*\.?[ -]\d{2,4}\b/i.test(l)) { gantung = ''; return; }
@@ -312,8 +313,8 @@
       let nama = l.slice(0, awal).replace(/\b(rp|idr)\.?\s*$/i, '').replace(/[@=:*]+\s*$/, '').trim(), m;
       if ((m = /(?:^|\s)(\d{1,3})\s*(?:pcs|pc|bh|btl|pak|pck|x|X|kg|gr|unit|item)?\s*[xX@*]?\s*$/i.exec(nama)) && +m[1] > 0 && (m.index > 0 || !/[a-z]{3}/i.test(nama))) { qty = +m[1]; nama = nama.slice(0, m.index).trim(); }
       else if ((m = /^(\d{1,3})\s*[xX]?\s+(?=[a-z])/i.exec(nama))) { qty = +m[1]; nama = nama.slice(m[0].length).trim(); }
-      if (harga !== s) { const q = s / harga; if (Math.abs(q - Math.round(q)) < .001 && q < 1000) qty = Math.round(q); else if (qty * harga !== s) harga = Math.round(s / qty); }
-      else if (qty > 1) harga = Math.round(s / qty);
+      if (harga !== s) { const q = s / harga; if (Math.abs(q - Math.round(q)) < .001 && q < 1000) qty = Math.round(q); else if (qty * harga !== s) harga = sen(s / qty); }
+      else if (qty > 1) harga = sen(s / qty);
       nama = nama.replace(/[^\p{L}\p{N}%&/.+\-' ]+/gu, ' ').replace(/^[\s.\-]+|[\s.\-]+$/g, '').replace(/\s+/g, ' ');
       nama = nama.replace(/^(?:(?!es |mi |ac |uc )[^\s]{1,2} )+(?=[A-Za-z]{4})/i, '');
       if ((nama.match(/[a-z]/gi) || []).length < 3 || NAMA_SAMPAH.test(nama)) { if (!gantung) return; nama = gantung.replace(/[^\p{L}\p{N}%&/.+\-' ]+/gu, ' ').replace(/^\d+\s*[xX.]\s+/, '').trim(); } // nama di baris atas, angka di bawahnya
@@ -321,23 +322,23 @@
       items.push({ nama: nama.slice(0, 40), qty, harga, total: s, disc: 0, minus: akhir.minus, lain: ekor.length === 2 ? ekor[0].v * qty : 0 });
     });
     // baris minus yang punya nama (mis. "PROMO JSM -2,000") adalah diskon barang sebelumnya
-    for (let i = items.length - 1; i >= 0; i--) if (items[i].minus) { const [x] = items.splice(i, 1); if (items[i - 1] && x.total <= items[i - 1].total) items[i - 1].disc += x.total; else v.lepas = (v.lepas || 0) + x.total; }
+    for (let i = items.length - 1; i >= 0; i--) if (items[i].minus) { const [x] = items.splice(i, 1); if (items[i - 1] && x.total <= items[i - 1].total) items[i - 1].disc = sen(items[i - 1].disc + x.total); else v.lepas = sen((v.lepas || 0) + x.total); }
 
     /* total: baris total, lalu dicek silang dengan jumlah barang dan uang bayar */
     // Tiap angka di struk saling menguatkan: baris total, uang bayar dikurangi kembalian, subtotal dikurangi diskon, dan jumlah barang. Yang paling banyak didukung menang.
-    const jum = () => items.reduce((a, x) => a + x.total, 0), potong = items.reduce((a, x) => a + x.disc, 0) + (v.lepas || 0), disk = v.disk || potong;
-    const tunai = v.kembali && v.bayar > v.kembali ? v.bayar - v.kembali : 0, dariSub = v.sub ? v.sub - disk + v.biaya : 0, suara = {};
-    const pilih = (x, n) => { if (x > 0) suara[x] = (suara[x] || 0) + n; };
+    const jum = () => sen(items.reduce((a, x) => a + x.total, 0)), potong = sen(items.reduce((a, x) => a + x.disc, 0) + (v.lepas || 0)), disk = v.disk || potong;
+    const tunai = v.kembali && v.bayar > v.kembali ? sen(v.bayar - v.kembali) : 0, dariSub = v.sub ? sen(v.sub - disk + v.biaya) : 0, suara = {};
+    const pilih = (x, n) => { x = sen(x); if (x > 0) suara[x] = (suara[x] || 0) + n; };
     v.total.sort((a, b) => b.kuat - a.kuat || b.n - a.n); const tertulis = v.total.length ? v.total[0].v : 0;
     pilih(tertulis, 3); v.total.slice(1).forEach(x => pilih(x.v, 1)); pilih(tunai, 2); pilih(dariSub, 2); [...new Set([jum() - disk + v.biaya, jum() - potong + v.biaya, jum() + v.biaya])].forEach(x => pilih(x, 2));
     let total = 0; Object.keys(suara).forEach(k => { if (!total || suara[k] > suara[total] || (suara[k] === suara[total] && +k === tertulis)) total = +k; });
-    if (suara[total] === 2 && !tertulis) total = tunai || (items.length || v.sub ? dariSub || Math.max(0, jum() - disk + v.biaya) : 0);
+    if (suara[total] === 2 && !tertulis) total = tunai || (items.length || v.sub ? dariSub || Math.max(0, sen(jum() - disk + v.biaya)) : 0);
     // satu angka barang salah baca (7,500 jadi 1,500 atau 71,500): diganti hanya bila hasilnya membuat seluruh struk pas dan angkanya memang mirip
-    const kotor = total + disk - v.biaya, beda1 = kotor - jum();
-    if (total && beda1 && items.length && suara[total] > 3) { const c = items.filter(x => x.total + beda1 >= 100 && (x.lain === x.total + beda1 || beda(String(x.total), String(x.total + beda1)) <= 1)); if (c.length === 1) { c[0].total += beda1; } }
-    const jumlah = jum(), disc = v.disk && (jumlah - v.disk + v.biaya === total || dariSub === total) ? v.disk : Math.max(v.disk, potong);
-    const bukti = [tunai, dariSub, jumlah - disc + v.biaya, jumlah - disc, jumlah + v.biaya].filter(x => x > 0);
-    const guessed = !tertulis && !(tunai && tunai === total && jumlah - disc + v.biaya === total);
+    const kotor = sen(total + disk - v.biaya), beda1 = sen(kotor - jum());
+    if (total && beda1 && items.length && suara[total] > 3) { const c = items.filter(x => x.total + beda1 >= 100 && (x.lain === sen(x.total + beda1) || beda(String(x.total), String(sen(x.total + beda1))) <= 1)); if (c.length === 1) { c[0].total = sen(c[0].total + beda1); } }
+    const jumlah = jum(), disc = v.disk && (sen(jumlah - v.disk + v.biaya) === total || dariSub === total) ? v.disk : Math.max(v.disk, potong);
+    const bukti = [tunai, dariSub, jumlah - disc + v.biaya, jumlah - disc, jumlah + v.biaya].map(sen).filter(x => x > 0);
+    const guessed = !tertulis && !(tunai && tunai === total && sen(jumlah - disc + v.biaya) === total);
     const formatted = lines.flatMap(l => uang(l).filter(x => x.pisah).map(x => x.v));
     const cand = [...new Set(formatted.filter(x => x >= 500 && x < 1e8))].sort((a, b) => b - a);
     if (!total) total = cand[0] || 0;
@@ -380,7 +381,7 @@
     const all = [];
     let m;
     while ((m = re.exec(s))) {
-      const v = parseInt(m[1].replace(/[.,]+$/, '').replace(/[.,]\d{2}$/, '').replace(/[.,]/g, ''), 10);
+      const a = m[1].replace(/[.,]+$/, ''), k = /[.,](\d{2})$/.exec(a), v = +(k ? a.slice(0, k.index) : a).replace(/[.,]/g, '') + (k ? +k[1] / 100 : 0);
       if (!v) continue;
       const side = /\b(saldo( (akhir|anda|kamu|saat ini|tersisa|sekarang))*|sisa( saldo)?|limit|biaya( admin| transaksi| layanan)?|admin|fee|balance)( (adalah|menjadi|sebesar))?\s*:?\s*$/i.test(s.slice(0, m.index));
       all.push({ v, side });
