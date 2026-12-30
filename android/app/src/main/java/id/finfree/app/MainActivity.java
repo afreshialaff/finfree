@@ -171,6 +171,7 @@ public class MainActivity extends Activity {
         }
 
         private String mime(String p) {
+            if (p.endsWith(".svg")) return "image/svg+xml";
             if (p.endsWith(".html")) return "text/html";
             if (p.endsWith(".js")) return "text/javascript";
             if (p.endsWith(".css")) return "text/css";
@@ -241,6 +242,20 @@ public class MainActivity extends Activity {
             int color = Color.parseColor(hex);
             getPreferences(MODE_PRIVATE).edit().putInt("latar", color).putBoolean("gelap", dark).apply();
             runOnUiThread(() -> paintBars(color, dark));
+        }
+
+        /** Warna bilah status saja, supaya menyatu dengan kepala halaman yang gelap. */
+        @JavascriptInterface
+        @SuppressWarnings("deprecation")
+        public void setHead(String hex, boolean dark) {
+            if (!hex.matches("#[0-9A-Fa-f]{6}")) return;
+            int color = Color.parseColor(hex);
+            runOnUiThread(() -> {
+                View akar = getWindow().getDecorView();
+                int f = akar.getSystemUiVisibility();
+                getWindow().setStatusBarColor(color);
+                akar.setSystemUiVisibility(dark ? f & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : f | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+            });
         }
 
         @JavascriptInterface

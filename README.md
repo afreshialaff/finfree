@@ -24,4 +24,5 @@ Keduanya memakai ID dan tanda tangan yang sama, jadi bisa saling menimpa tanpa m
 - Coba cepat: buka `index.html` dengan Chrome.
 - Agar bisa dipasang, offline, dan memakai mikrofon dengan lancar, jalankan dari server: `python -m http.server 8123` di folder ini, lalu buka http://localhost:8123. Di HP perlu alamat https.
 - Tes pembaca kalimat dan struk: `node --test`
-- Merender ulang kucing 3D: `node studio/server.js`, lalu buka http://localhost:8124
+- Maskot: foto `kucing.webp` yang digerakkan oleh `kucing.js` (WebGL). Tanpa WebGL atau dengan setelan kurangi gerak, fotonya diam.
+- Logo merek di folder `logo/`: [idn-finlogos](https://www.npmjs.com/package/idn-finlogos) 2.6.0 (CC BY-NC 4.0, hanya nonkomersial; varian satu warna adalah ubahan) dan [Simple Icons](https://simpleicons.org) 16.42.0 (CC0). Logo tetap milik pemegang mereknya; FinFree tidak terafiliasi dengan mereka.
