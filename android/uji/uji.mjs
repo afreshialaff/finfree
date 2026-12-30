@@ -151,9 +151,16 @@ await tahan(async () => {
 });
 cek('versi ringan tidak rusak', !rusak(), sh('logcat -d -s AndroidRuntime:E').slice(0, 1500));
 
-adb('uninstall', PKG); adb('install', releaseApk); sh('logcat -c'); start(); await W(7000);
-const pid = sh(`pidof ${PKG} || true`); shot('7-rilis');
-cek('versi rilis terpasang dan terbuka', pid && !rusak());
+adb('uninstall', PKG); adb('install', releaseApk); sh('logcat -c');
+let pid, alasan = '';
+for (let i = 1; ; i++) {
+  start(); await W(7000); pid = sh(`pidof ${PKG} || true`);
+  if (pid || rusak()) break;
+  alasan = sh(`dumpsys activity exit-info ${PKG} | grep -m1 -A3 "reason=" || true`); console.log('Versi rilis mati saat diuji:', alasan || 'alasan tidak tercatat');
+  if (i === 3 || !/DEPENDENCY DIED|PACKAGE UPDATED/.test(alasan)) { console.log(sh(`logcat -d -v brief | grep -E "Killing|has died|${PKG}" | tail -40 || true`)); break; }
+}
+shot('7-rilis');
+cek('versi rilis terpasang dan terbuka', pid && !rusak(), alasan || sh('logcat -d -s AndroidRuntime:E').slice(0, 1500));
 cek('versi rilis bukan versi debug', !/\bDEBUGGABLE\b/.test(sh(`dumpsys package ${PKG} | grep -i flags=`)));
 // Pasang versi baru di atas rilis sebelumnya
 adb('uninstall', PKG); adb('install', lamaApk); start(); await W(5000);
