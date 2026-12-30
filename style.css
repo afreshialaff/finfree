@@ -27,6 +27,7 @@
 .nuansa i[data-nuansa="lime"] { background: linear-gradient(135deg, #ECEFE0 34%, #14190B 34% 70%, #CDE86B 70%); }
 * { box-sizing: border-box; }
 html { scroll-padding: 80px 0 120px; }
+:root[data-huruf="nunito"] { --display: "Nunito", system-ui, sans-serif; } :root[data-huruf="outfit"] { --display: "Outfit", system-ui, sans-serif; } :root[data-huruf="fredoka"] { --display: "Fredoka", system-ui, sans-serif; } :root[data-huruf="lexend"] { --display: "Lexend", system-ui, sans-serif; } :root[data-huruf="lora"] { --display: "Lora", Georgia, serif; } :root[data-huruf="sistem"] { --display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 400 1rem/1.5 var(--body); -webkit-tap-highlight-color: transparent; overflow-wrap: anywhere; }
 h1, h2, h3, p, ul { margin: 0; padding: 0; }
 ul { list-style: none; }
@@ -301,6 +302,17 @@ body.locked #app, body.locked #toast, body.locked #party { visibility: hidden; }
 .kode { width: 100%; border: 1px solid var(--ctl); border-radius: 14px; background: var(--card); padding: 10px 14px; font: 500 1rem/1.5 ui-monospace, Consolas, monospace; color: inherit; word-break: break-all; resize: none; } #tempel { word-break: normal; font-family: var(--body); }
 /* WebView dan browser lama (Chromium sebelum 87): belum mengenal gap pada flex, grid pada tombol, clamp/max, dan clip-path path().
    Hanya aktif di mesin lama; mesin baru melewati seluruh blok ini. */
+/* Isi struk, pilihan kucing, pilihan huruf */
+.isi { border: 1px solid var(--line); border-radius: 18px; padding: 6px 14px 14px; background: var(--bg); min-width: 0; } .isi .head { margin: 0; } .isi h3 { font-size: 1rem; margin: 0; }
+.isi ul { margin: 0; padding: 0; list-style: none; } .isi li + li { border-top: 1px solid var(--line); }
+.isi li button { width: 100%; min-height: 52px; padding: 8px 0; border: 0; background: none; display: flex; justify-content: space-between; align-items: center; text-align: left; cursor: pointer; } .isi li button > span:first-child { flex: 1; min-width: 0; margin-right: 12px; }
+.isi li b { display: block; font-weight: 600; font-size: .9375rem; overflow-wrap: anywhere; } .isi li small { color: var(--muted); font-size: .8125rem; } .isi li em { font-style: normal; font-weight: 600; color: var(--good); } .isi li .num { text-align: right; font-weight: 600; white-space: nowrap; } .isi li s { display: block; font-weight: 400; font-size: .8125rem; color: var(--muted); }
+.isi dl { margin: 0; padding: 10px 0 0; border-top: 2px dashed var(--line); } .isi dl div { display: flex; justify-content: space-between; padding: 2px 0; font-size: .9375rem; } .isi dd { margin: 0; } .isi .good { color: var(--good); } .isi .tot { font-weight: 700; font-size: 1.0625rem; } .isi .note { margin: 10px 0 0; } .isi .btn { width: 100%; margin-top: 12px; }
+.ptoko { display: flex; align-items: center; } .ptoko .tile { flex: none; margin-right: 12px; } .ptoko small { display: block; color: var(--muted); } .ptoko b { font-size: 1.125rem; }
+#hint summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; } #hint pre { margin: 0; max-height: 240px; overflow: auto; font: 12px/1.5 ui-monospace, monospace; white-space: pre; background: var(--soft); padding: 12px; border-radius: 12px; }
+.pkucing { display: flex; margin: -4px; } .pkucing button { flex: 1 1 0; min-width: 0; margin: 4px; padding: 8px 2px 10px; border: 2px solid var(--line); border-radius: 18px; background: var(--bg); font-size: .8125rem; font-weight: 600; cursor: pointer; } .pkucing img { display: block; width: 100%; max-width: 92px; height: auto; aspect-ratio: 1; margin: 0 auto 4px; }
+.phuruf { display: flex; flex-wrap: wrap; margin: -4px; } .phuruf button { flex: 1 1 140px; margin: 4px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 18px; background: var(--bg); text-align: left; cursor: pointer; } .phuruf b, .phuruf .contoh, .phuruf small { display: block; } .phuruf .contoh { font-size: 1.0625rem; white-space: nowrap; font-weight: 700; margin: 2px 0; } .phuruf small { color: var(--muted); }
+.pkucing [aria-pressed="true"], .phuruf [aria-pressed="true"] { border-color: var(--ink); background: var(--soft); }
 @supports not (inset: 0) {
   main { padding: 16px 18px 124px; }
   .hero, main > .band:first-child { margin: -16px -18px 0; padding: 16px 18px 0; } main > .band:first-child { padding-bottom: 20px; }

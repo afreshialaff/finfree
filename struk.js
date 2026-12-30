@@ -1,0 +1,90 @@
+/* Menyiapkan foto struk sebelum dibaca: cari kertasnya, potong, luruskan, ratakan bayangan, lalu besarkan sampai hurufnya cukup besar.
+   Semua dikerjakan di perangkat; foto tidak dikirim ke mana pun. */
+(function () {
+  'use strict';
+  const kanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+  const abu = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, g = new Uint8Array(c.width * c.height); for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (d[i] * 77 + d[i + 1] * 151 + d[i + 2] * 28) >> 8; return g; };
+  function kecil(sumber, sisi) { const k = Math.min(1, sisi / Math.max(sumber.width, sumber.height)), c = kanvas(sumber.width * k, sumber.height * k); c.getContext('2d').drawImage(sumber, 0, 0, c.width, c.height); return c; }
+
+  // ambang Otsu: batas terang-gelap yang paling memisahkan dua kelompok
+  function otsu(g) {
+    const h = new Array(256).fill(0); g.forEach(v => { h[v]++; });
+    let jum = 0, sb = 0, wb = 0, maks = -1, t = 127; for (let i = 0; i < 256; i++) jum += i * h[i];
+    for (let i = 0; i < 256; i++) { wb += h[i]; if (!wb) continue; const wf = g.length - wb; if (!wf) break; sb += i * h[i]; const s = wb * wf * (sb / wb - (jum - sb) / wf) ** 2; if (s > maks) { maks = s; t = i; } }
+    return t;
+  }
+  /** Kotak kertas: gumpalan terang terbesar. null bila kertas memenuhi foto atau tidak jelas. */
+  function kertas(sumber) {
+    const c = kecil(sumber, 320), w = c.width, h = c.height, g = abu(c), t = otsu(g), n = w * h, tanda = new Int32Array(n), antre = new Int32Array(n);
+    // tutup lubang huruf: sel dianggap terang bila sebagian besar tetangganya terang
+    const b = new Uint8Array(n); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let k = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const yy = y + j, xx = x + i; if (yy >= 0 && xx >= 0 && yy < h && xx < w && g[yy * w + xx] > t) k++; } b[y * w + x] = k >= 11 ? 1 : 0; }
+    let id = 0, terbaik = null;
+    for (let s = 0; s < n; s++) {
+      if (!b[s] || tanda[s]) continue; id++; let a = 0, z = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; antre[z++] = s; tanda[s] = id;
+      while (a < z) { const p = antre[a++], x = p % w, y = (p / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (x > 0 && b[p - 1] && !tanda[p - 1]) { tanda[p - 1] = id; antre[z++] = p - 1; } if (x < w - 1 && b[p + 1] && !tanda[p + 1]) { tanda[p + 1] = id; antre[z++] = p + 1; } if (y > 0 && b[p - w] && !tanda[p - w]) { tanda[p - w] = id; antre[z++] = p - w; } if (y < h - 1 && b[p + w] && !tanda[p + w]) { tanda[p + w] = id; antre[z++] = p + w; } }
+      if (!terbaik || z > terbaik.luas) terbaik = { luas: z, x0, x1, y0, y1 };
+    }
+    if (!terbaik || terbaik.luas < n * .025) return null;
+    const k = sumber.width / w, m = 4, x = Math.max(0, terbaik.x0 - m), y = Math.max(0, terbaik.y0 - m), kw = Math.min(w, terbaik.x1 + m) - x, kh = Math.min(h, terbaik.y1 + m) - y;
+    if (kw * kh > n * .93 || kw < 20 || kh < 20) return null;
+    return { x: x * k, y: y * k, w: kw * k, h: kh * k };
+  }
+  // tiap titik dibandingkan dengan terang di sekitarnya, jadi bayangan dan kertas kekuningan hilang; tinta pudar ditebalkan sesuai tinta tergelap di struk itu
+  function ratakan(c, bersihTepi) {
+    const w = c.width, h = c.height, n = w * h, g = abu(c), S = new Float64Array((w + 1) * (h + 1)), r = Math.max(12, Math.round(w / 40)), V = new Float32Array(n);
+    for (let y = 0; y < h; y++) { let b = 0; for (let x = 0; x < w; x++) { b += g[y * w + x]; S[(y + 1) * (w + 1) + x + 1] = S[y * (w + 1) + x + 1] + b; } }
+    for (let y = 0; y < h; y++) {
+      const a = Math.max(0, y - r), b = Math.min(h, y + r + 1);
+      for (let x = 0; x < w; x++) { const p = Math.max(0, x - r), q = Math.min(w, x + r + 1), rata = (S[b * (w + 1) + q] - S[a * (w + 1) + q] - S[b * (w + 1) + p] + S[a * (w + 1) + p]) / ((b - a) * (q - p)); V[y * w + x] = g[y * w + x] / (rata || 1); }
+    }
+    if (bersihTepi) { // meja di luar kertas: gumpalan gelap yang menyambung ke tepi gambar
+      const T = Math.round(Math.min(w, h) * .012), antre = new Int32Array(n), sudah = new Uint8Array(n); let a = 0, z = 0; const masuk = p => { if (!sudah[p] && V[p] < .82) { sudah[p] = 1; antre[z++] = p; } };
+      for (let x = 0; x < w; x++) { masuk(x); masuk((h - 1) * w + x); } for (let y = 0; y < h; y++) { masuk(y * w); masuk(y * w + w - 1); }
+      while (a < z) { const p = antre[a++], x = p % w; if (x > 0) masuk(p - 1); if (x < w - 1) masuk(p + 1); if (p >= w) masuk(p - w); if (p < n - w) masuk(p + w); }
+      // sisa meja di sekitar gumpalan itu ikut dibuang; huruf yang kebetulan menyentuh tepi terlalu tipis untuk ikut terhapus
+      const I = new Int32Array((w + 1) * (h + 1)), R = Math.round(w / 30); for (let y = 0; y < h; y++) { let b = 0; for (let x = 0; x < w; x++) { b += sudah[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + b; } }
+      if (z > n * .01) for (let y = 0; y < h; y++) { const p = Math.max(0, y - R), q = Math.min(h, y + R + 1); for (let x = 0; x < w; x++) { const l = Math.max(0, x - R), k = Math.min(w, x + R + 1); if (I[q * (w + 1) + k] - I[p * (w + 1) + k] - I[q * (w + 1) + l] + I[p * (w + 1) + l] > (q - p) * (k - l) * .16) V[y * w + x] = 1; } }
+      for (let i = 0; i < z; i++) V[antre[i]] = 1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x < T || y < T || x >= w - T || y >= h - T) V[y * w + x] = 1;
+    }
+    const H = new Float64Array(101); let jum = 0; for (let i = 0; i < n; i++) if (V[i] < .9) { H[Math.max(0, Math.floor(V[i] * 100))]++; jum++; }
+    let gelap = 0; for (let k = 0; gelap < 100 && k < jum * .25; gelap++) k += H[gelap]; gelap = Math.min(.8, Math.max(.4, gelap / 100));
+    const atas = Math.min(.95, gelap + (1 - gelap) * .82), x2 = c.getContext('2d'), im = x2.createImageData(w, h), d = im.data;
+    for (let i = 0; i < n; i++) { const v = V[i], u = v >= atas ? 255 : v <= gelap ? 0 : (v - gelap) / (atas - gelap) * 255, j = i * 4; d[j] = d[j + 1] = d[j + 2] = u; d[j + 3] = 255; }
+    x2.putImageData(im, 0, 0); return c;
+  }
+  /** Kemiringan baris tulisan dalam derajat: sudut yang membuat jumlah tinta per baris paling tajam. */
+  function miring(c) {
+    const s = ratakan(kecil(c, 700), true), w = s.width, h = s.height, g = abu(s), tx = [], ty = [];
+    for (let y = 0; y < h; y++) for (let x = Math.round(w * .06); x < w * .94; x++) if (g[y * w + x] < 110) { tx.push(x - w / 2); ty.push(y); }
+    if (tx.length < 200) return 0;
+    const nilai = a => { const t = Math.tan(a * Math.PI / 180), H = new Float64Array(h * 3); for (let i = 0; i < tx.length; i++) H[Math.round(ty[i] - tx[i] * t) + h]++; let v = 0; for (let i = 1; i < H.length; i++) v += (H[i] - H[i - 1]) ** 2; return v; };
+    let sudut = 0, maks = nilai(0) * 1.02;
+    for (let a = -15; a <= 15; a += 1) { const v = nilai(a); if (v > maks) { maks = v; sudut = a; } }
+    for (let a = sudut - .75; a <= sudut + .75; a += .25) { const v = nilai(a); if (v > maks) { maks = v; sudut = a; } }
+    return sudut;
+  }
+  // tulisan rebah: jumlah tinta per kolom jauh lebih tajam daripada per baris
+  function rebah(c) {
+    const s = ratakan(kecil(c, 700), true), w = s.width, h = s.height, g = abu(s), B = new Float64Array(h), K = new Float64Array(w); let t = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (g[y * w + x] < 110) { B[y]++; K[x]++; t++; }
+    if (t < 200) return false; const tajam = a => { let v = 0; for (let i = 1; i < a.length; i++) v += (a[i] - a[i - 1]) ** 2; return v / a.length; };
+    return tajam(K) / h > tajam(B) / w * 1.6;
+  }
+  function putar(c, der) {
+    if (!der) return c; const r = der * Math.PI / 180, s = Math.abs(Math.sin(r)), k = Math.abs(Math.cos(r)), o = kanvas(c.width * k + c.height * s, c.width * s + c.height * k), x = o.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, o.width, o.height); x.translate(o.width / 2, o.height / 2); x.rotate(r); x.drawImage(c, -c.width / 2, -c.height / 2); return o;
+  }
+  /** Foto menjadi gambar hitam-putih lembut yang siap dibaca. balik: 180 bila percobaan pertama terbalik. */
+  function siapkan(sumber, balik) {
+    const asal = kecil(sumber, 4200), k = kertas(asal); let c = asal;
+    if (k) { c = kanvas(k.w, k.h); c.getContext('2d').drawImage(asal, k.x, k.y, k.w, k.h, 0, 0, c.width, c.height); }
+    const arah = (rebah(c) ? 270 : 0) + (balik || 0); if (arah % 360) c = putar(c, arah % 360);
+    const m = miring(c); if (m) { c = putar(c, -m); }
+    // lebar kertas dibuat sekitar 1200 piksel (kira-kira 25-30 piksel per huruf); luasnya dibatasi agar HP kecil tetap kuat
+    let z = 1200 / c.width; z = Math.min(z, 3, Math.sqrt(5.5e6 / (c.width * c.height)));
+    const o = kanvas(c.width * z, c.height * z), x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, o.width, o.height);
+    return ratakan(o, true);
+  }
+  window.Struk = { siapkan, kertas, miring };
+})();
