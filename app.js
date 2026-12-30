@@ -68,6 +68,7 @@
   const petakKat = (t, k, el, kelas) => petak(ikonKat(t, k), warnaKat(t, k), el, kelas);
   /** Ikon satu transaksi: pilihan pengguna, logo merek di catatannya, lalu ikon kategorinya. */
   function petakTx(t) {
+    if (t.type === 'lepas' || t.type === 'terima') return `<span class="tile garis" style="--c:${WARNA[t.type === 'lepas' ? 'bata' : 'hutan'][1]}">${ic('dua')}</span>`;
     if (t.type !== 'in' && t.type !== 'out') return `<span class="tile">${i3(t.type === 'move' ? 'move' : 'target')}</span>`;
     const m = !t.ikon && dariCatatan(t.note); return t.ikon ? petak(t.ikon, warnaKat(t.type, t.cat)) : m ? petak('m:' + m) : petakKat(t.type, daftarKat(t.type)[t.cat] ? t.cat : 'lain');
   }
@@ -83,7 +84,7 @@
   const logoKartu = (x, r) => !r.m ? `<span class="lk teks">${ic(x.kind)}<b>${esc(x.name)}</b></span>` : r.m.l === 'p' ? `<span class="lk alas"><img src="logo/${r.k}.svg" alt="${esc(r.m.n)}"></span>` : r.m.l === 'i' || (r.m.l === 'a' && !r.g) || (r.m.g && !r.g) ? `<span class="lk teks"><i><img src="logo/${r.k}.svg" alt=""></i><b>${esc(r.m.n)}</b></span>` : `<span class="lk"><img src="logo/${r.k}${r.m.l === 'k' ? '-k' : ''}.svg" alt="${esc(r.m.n)}"></span>`;
   const ubin = (k, c) => k ? `<span class="ltile"><img src="logo/${k}.svg" alt=""></span>` : petakKat('out', c, 'span', 'ltile');
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const fresh = () => ({ v: 1, ...Sinkron.AWAL, hide: false, wallets: [], tx: [], budgets: {}, goals: [], inbox: [], apps: {}, bills: [], gaya: 2, pin: null, sync: null, kat: [], profil: {} });
+  const fresh = () => ({ v: 1, ...Sinkron.AWAL, hide: false, wallets: [], tx: [], budgets: {}, goals: [], utang: [], inbox: [], apps: {}, bills: [], gaya: 2, pin: null, sync: null, kat: [], profil: {} });
   const POSE = Kucing.KLIP;
   const HURUF = { jakarta: ['Jakarta Sans', 'Plus Jakarta Sans', 'rapi, bawaan'], nunito: ['Nunito', 'Nunito', 'bulat dan ramah'], outfit: ['Outfit', 'Outfit', 'tegas modern'], fredoka: ['Fredoka', 'Fredoka', 'gemuk dan lucu'], lexend: ['Lexend', 'Lexend', 'lapang, mudah dibaca'], lora: ['Lora', 'Lora', 'klasik berkait'], sistem: ['Bawaan HP', '', 'ikut huruf perangkat'] };
   const ISI_PROFIL = { lengkap: 60, email: 80, hp: 20, lahir: 10, kerja: 60, kota: 60 };
@@ -109,6 +110,7 @@
     d.bills = Array.isArray(d.bills) ? d.bills.filter(b => b && id(b.id) && typeof b.name === 'string' && b.amt > 0 && POLA_KAT.test(b.cat) && b.day >= 1 && b.day <= 31 && ym(b.from) && b.from && ym(b.paid) && d.wallets.some(w => w.id === b.wallet)) : [];
     d.wallets.concat(d.bills).forEach(x => { if (x.color && !WARNA[x.color]) delete x.color; if (x.corak && !CORAK[x.corak]) delete x.corak; });
     d.tx.forEach(t => { if (t.isi !== undefined) { t.isi = rapiIsi(t.isi); if (!t.isi) delete t.isi; } if (t.ikon !== undefined && !POLA_IKON.test(t.ikon)) delete t.ikon; });
+    d.utang = Array.isArray(d.utang) ? d.utang : [];
     d.kat = Array.isArray(d.kat) ? d.kat.filter(okKat) : [];
     d.profil = rapiProfil(d.profil);
     if (d.pose !== '' && !POSE[d.pose]) d.pose = ''; if (!Kucing.JENIS[d.kucing]) d.kucing = 'putih'; if (!HURUF[d.huruf]) d.huruf = 'jakarta'; if (d.bunyi !== '' && !Suara.CATAT[d.bunyi]) d.bunyi = 'koin'; if (d.meong !== '' && !Suara.KUCING[d.meong]) d.meong = 'mungil';
@@ -127,7 +129,8 @@
       && d.wallets.every(w => safe(w.id) && str(w.name) && KINDS[w.kind] && num(w.init))
       && d.goals.every(g => safe(g.id) && str(g.name) && num(g.target))
       && Object.entries(d.budgets).every(([k, v]) => POLA_KAT.test(k) && num(v))
-      && d.tx.every(t => safe(t.id) && ['out', 'in', 'move', 'save', 'take'].includes(t.type) && num(t.amt) && day.test(t.date) && day.test(t.at) && str(t.note) && d.wallets.some(w => w.id === t.wallet)
+      && (d.utang === undefined || Array.isArray(d.utang) && d.utang.every(okUtang))
+      && d.tx.every(t => safe(t.id) && ['out', 'in', 'move', 'save', 'take', 'lepas', 'terima'].includes(t.type) && (!['lepas', 'terima'].includes(t.type) || (d.utang || []).some(u => u.id === t.utang)) && num(t.amt) && day.test(t.date) && day.test(t.at) && str(t.note) && d.wallets.some(w => w.id === t.wallet)
         && (t.type !== 'move' || d.wallets.some(w => w.id === t.to)) && (!['save', 'take'].includes(t.type) || d.goals.some(g => g.id === t.goal)));
   }
   function save() {
@@ -177,7 +180,7 @@
   const wal = id => S.wallets.find(w => w.id === id);
   const goal = id => S.goals.find(g => g.id === id);
 
-  const flow = id => sum(S.tx, t => (t.wallet === id ? (t.type === 'in' || t.type === 'take' ? t.amt : -t.amt) : 0) + (t.type === 'move' && t.to === id ? t.amt : 0));
+  const flow = id => sum(S.tx, t => (t.wallet === id ? (['in', 'take', 'terima'].includes(t.type) ? t.amt : -t.amt) : 0) + (t.type === 'move' && t.to === id ? t.amt : 0));
   const bal = w => sen(w.init + flow(w.id));
   const saved = id => sum(S.tx.filter(t => t.goal === id), t => t.type === 'save' ? t.amt : -t.amt);
   const ofMonth = (ym, type) => S.tx.filter(t => t.date.startsWith(ym) && (!type || t.type === type));
@@ -214,6 +217,7 @@
   const meta = t => t.type === 'move' ? { name: t.note || 'Pindah saldo', sub: `${wal(t.wallet).name} ke ${wal(t.to).name}`, sign: '' }
     : t.type === 'save' ? { name: 'Nabung: ' + goal(t.goal).name, sub: wal(t.wallet).name, sign: '' }
     : t.type === 'take' ? { name: 'Ambil: ' + goal(t.goal).name, sub: wal(t.wallet).name, sign: '' }
+    : t.type === 'lepas' || t.type === 'terima' ? { name: (t.pokok ? (t.type === 'lepas' ? 'Meminjamkan ke ' : 'Meminjam dari ') : t.type === 'lepas' ? 'Bayar hutang ke ' : 'Bayaran dari ') + utang(t.utang).name, sub: wal(t.wallet).name, sign: '' }
     : { name: t.note || namaKat(t.type, t.cat), sub: wal(t.wallet).name, sign: t.type === 'in' ? '+' : '-' };
   function txRow(t, withDate) {
     const m = meta(t);
@@ -251,6 +255,7 @@
     <div class="col"><div class="quick"><button data-act="scan" class="satu"><i>${ic('scan')}</i>Scan struk</button><button data-act="talk"><i>${ic('mic')}</i>Bicara</button><a href="#/catat/move"><i>${ic('move')}</i>Pindah</a><button data-act="nabung"><i>${ic('target')}</i>Nabung</button></div>
     ${inboxCard()}${dekat ? `<section class="tempo"><div class="head"><h2>Jatuh tempo</h2><a class="link" href="#/tagihan">Semua</a></div><div class="hari">${tag.slice(0, 6).map(({ b, d }, i) => `<button data-act="kebill" data-id="${b.id}" class="${i ? '' : 'kini'}" aria-label="${esc(b.name)}, ${sisaHari(d.n)}"><small>${D(d.date).toLocaleDateString('id-ID', { weekday: 'short' })}</small><b class="num">${D(d.date).getDate()}</b><small>${D(d.date).toLocaleDateString('id-ID', { month: 'short' })}</small></button>`).join('')}</div>
       <button class="card tx" data-act="kebill" data-id="${dekat.b.id}">${(k => k ? petak('m:' + k) : petakKat('out', dekat.b.cat))(merek(dekat.b))}<span><b>${esc(dekat.b.name)}</b><small class="${dekat.d.n < 0 ? 'warn' : ''}">${sisaHari(dekat.d.n)}, dari ${esc(wal(dekat.b.wallet).name)}</small></span><span class="r num">${secret(dekat.b.amt)}</span></button></section>` : ''}
+    ${kartuBerandaUtang()}
     <a class="card sum" href="#/insight"><span class="between" style="align-items:center"><span><span class="muted small">Pengeluaran ${monthName(ym)}</span><br><span class="num" style="font-size:1.5rem">${secret(sum(outs, x => x.amt))}</span></span>${ic('next')}</span>${weekBars()}</a>
     <a class="streak" href="#/streak"><span class="num">${st.n ? st.n + ' hari beruntun' : 'Mulai streak'}</span><p>${st.now ? 'Catatan hari ini masuk. Si meong senang!' : st.n ? 'Si meong menunggu catatan hari ini.' : 'Catat satu transaksi hari ini.'}</p>
       <span class="days">${names.map((n, i) => { const d = addDays(wk, i), on = st.set.has(d); return `<span><span>${n}</span><i class="${on ? 'on' : ''}">${on ? ic('paw') : ''}</i></span>`; }).join('')}</span>${cat(st.now ? 'bangga' : 'ngantuk')}</a></div>
@@ -451,9 +456,9 @@
       ${S.goals.length ? `<ul class="stack">${S.goals.map(g => { const s = saved(g.id); return `<li><div class="between"><b>${esc(g.name)}</b><span class="num">${rp(s)}</span></div><div class="bar"><i style="width:${pct(s, g.target)}%"></i></div><p class="small muted">${s >= g.target ? 'Target tercapai' : 'Kurang ' + rp(g.target - s)} dari ${rp(g.target)}</p><div class="row" style="margin-top:10px"><button class="btn primary" data-act="nabung" data-id="${g.id}">Nabung</button>${s > 0 ? `<button class="btn" data-act="ambil" data-id="${g.id}">Ambil</button>` : ''}<button class="btn" data-act="goal" data-id="${g.id}">Ubah</button></div></li>`; }).join('')}</ul>`
       : empty('bangga', 'Belum ada target. Uang yang ditabung dipisahkan dari total saldo.', '<button class="btn primary" data-act="goal">Buat target</button>')}</section></main>`;
   }
-  let buka = { kartu: null, tagihan: null }, lihat = 'daftar';
-  const dompetAtas = (on, label, isi, tombol) => `<header class="datas"><h1 tabindex="-1" class="sr">Dompet</h1><nav class="seg pil" aria-label="Dompet"><a href="#/dompet" ${on ? '' : 'aria-current="page"'}>${ic('wallet')}Kartu <small>${S.wallets.length}</small></a><a href="#/tagihan" ${on ? 'aria-current="page"' : ''}>${ic('tagihan')}Tagihan <small>${S.bills.length}</small></a></nav>
-    <div class="dtotal"><div><p class="small muted">${label}</p>${isi}</div><div class="dtombol">${tombol}</div></div></header>`;
+  let buka = { kartu: null, tagihan: null, utang: null }, lihat = 'daftar';
+  const dompetAtas = (on, label, isi, tombol) => `<header class="datas"><h1 tabindex="-1" class="sr">Dompet</h1><nav class="seg pil" aria-label="Dompet"><a href="#/dompet" ${on === 0 ? 'aria-current="page"' : ''}>${ic('wallet')}Kartu <small>${S.wallets.length}</small></a><a href="#/tagihan" ${on === 1 ? 'aria-current="page"' : ''}>${ic('tagihan')}Tagihan <small>${S.bills.length}</small></a><a href="#/hutang" ${on === 2 ? 'aria-current="page"' : ''}>${ic('dua')}Hutang <small>${S.utang.filter(u => sisa(u) > 0).length}</small></a></nav>
+    <div class="dtotal"><div>${label ? `<p class="small muted">${label}</p>` : ''}${isi}</div><div class="dtombol">${tombol}</div></div></header>`;
   const bulat = (act, ikon, label, lain = '') => `<button class="icbtn" data-act="${act}" aria-label="${label}" ${lain}>${ic(ikon)}</button>`;
   const isiKartu = (w, r) => `<span class="kbtengah">${w.kind === 'cash' ? '' : `<span class="chipset"></span>${ic('nirsentuh')}`}</span><span class="kbawah"><span><small>${esc(r.m && w.name.toLowerCase() !== r.m.n.toLowerCase() ? w.name : S.name || w.name)}</small>${w.last4 ? `<b class="num">•••• ${esc(w.last4)}</b>` : `<b>${KINDS[w.kind]}</b>`}</span>${w.net ? `<img class="net" src="logo/${w.net}${w.net === 'mastercard' ? '' : '-k'}.svg" alt="${JARINGAN[w.net]}">` : ''}</span>`;
   function walletsPage() {
@@ -478,6 +483,59 @@
     ${lihat === 'kalender' ? kalender(ym) : ''}
     <ul class="tumpuk">${list.map(({ b, d }) => { const r = rupa(b), o = b.id === open; return `<li class="lembar tag ${o ? 'open' : ''}"><div class="kb" data-pola="${b.corak || 'polos'}" style="--a:${r.a};--b:${r.b}"><button class="lhead" data-act="buka" data-jenis="tagihan" data-id="${b.id}" aria-expanded="${o}">${ubin(r.k, b.cat)}<span class="lname"><b>${esc(b.name)}</b><small>${namaKat('out', b.cat)}</small></span><span class="lright"><span class="num">${secret(b.amt)}</span><small class="pill ${d.n <= 1 ? 'dekat' : ''}">${sisaHari(d.n)}</small></span></button>
       ${o ? `<div class="lbody"><p>Jatuh tempo ${D(d.date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long' })}, dari ${esc(wal(b.wallet).name)}</p><div class="lact"><button class="utama" data-act="bayar" data-id="${b.id}">Tandai dibayar</button><button data-act="bill" data-id="${b.id}">Ubah</button></div></div>` : ''}</div></li>`; }).join('')}</ul>`}</main>`;
+  }
+  /* Hutang piutang. piutang: orang berhutang ke saya; hutang: saya berhutang ke orang.
+     Uangnya bergerak lewat transaksi 'lepas' (keluar dompet) dan 'terima' (masuk dompet); keduanya bukan pengeluaran atau pemasukan. */
+  const utang = id => S.utang.find(u => u.id === id);
+  function okUtang(v) { return !!v && typeof v === 'object' && /^[\w-]+$/.test(v.id) && ['piutang', 'hutang'].includes(v.arah) && typeof v.name === 'string' && !!v.name && v.name.length <= 40 && typeof v.amt === 'number' && v.amt > 0 && v.amt <= 1e12 && /^\d{4}-\d\d-\d\d$/.test(v.date) && (v.tempo === '' || /^\d{4}-\d\d-\d\d$/.test(v.tempo)) && typeof v.note === 'string' && v.note.length <= 60; }
+  const pokok = u => S.tx.find(t => t.utang === u.id && t.pokok), cicilan = u => S.tx.filter(t => t.utang === u.id && !t.pokok), terbayar = u => sum(cicilan(u), t => t.amt), sisa = u => Math.max(0, sen(u.amt - terbayar(u)));
+  const jenisUang = (arah, awal) => (arah === 'piutang') === !!awal ? 'lepas' : 'terima';
+  const tempoUtang = u => u.tempo ? Math.round((D(u.tempo) - D(today())) / 864e5) : null;
+  const urutUtang = a => a.slice().sort((x, y) => (x.tempo || '9').localeCompare(y.tempo || '9') || x.date.localeCompare(y.date));
+  const totalUtang = arah => sum(S.utang.filter(u => u.arah === arah), sisa), tglPanjang = s => D(s).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  function kartuUtang(u) {
+    const s = sisa(u), n = tempoUtang(u), o = buka.utang === u.id, byr = terbayar(u), p = pokok(u), pi = u.arah === 'piutang';
+    return `<li class="card orang ${o ? 'open' : ''}"><button class="okepala" data-act="buka" data-jenis="utang" data-id="${u.id}" aria-expanded="${o}"><span class="tile garis inisial" style="--c:${WARNA[pi ? 'hutan' : 'bata'][1]}">${esc(Array.from(u.name)[0].toUpperCase())}</span><span class="onama"><b>${esc(u.name)}</b><small class="${s && n !== null && n < 0 ? 'warn' : 'muted'}">${!s ? 'Lunas' : n === null ? 'Tanpa jatuh tempo' : n < 0 ? sisaHari(n) : 'Jatuh tempo ' + sisaHari(n).toLowerCase()}</small></span><span class="r"><b class="num">${secret(s || u.amt)}</b>${s && byr ? `<small class="muted">dari ${secret(u.amt)}</small>` : ''}</span></button>
+      ${byr ? `<div class="bar" role="img" aria-label="Terbayar ${Math.round(pct(byr, u.amt))} persen"><i style="width:${pct(byr, u.amt)}%"></i></div>` : ''}
+      ${o ? `<div class="orinci"><p class="small muted">${pi ? 'Dipinjamkan' : 'Dipinjam'} ${tglPanjang(u.date)}${p ? (pi ? ' dari ' : ' ke ') + esc(wal(p.wallet).name) : ', tidak lewat dompet'}${u.tempo ? '. Jatuh tempo ' + tglPanjang(u.tempo) : ''}.${u.note ? '<br>' + esc(u.note) : ''}</p>${byr ? `<h3>Pembayaran</h3><ul>${sorted(cicilan(u)).map(t => txRow(t, true)).join('')}</ul>` : ''}
+        <div class="row">${s ? `<button class="btn primary" data-act="cicil" data-id="${u.id}">${pi ? 'Terima bayaran' : 'Bayar'}</button>` : ''}<button class="btn" data-act="utang" data-id="${u.id}">Ubah</button></div></div>` : ''}</li>`;
+  }
+  function utangPage() {
+    const aktif = S.utang.filter(u => sisa(u) > 0), lunas = S.utang.filter(u => !sisa(u)), bagian = (arah, judul) => { const a = urutUtang(aktif.filter(u => u.arah === arah)); return a.length ? `<section class="outang"><h2>${judul}</h2><ul>${a.map(kartuUtang).join('')}</ul></section>` : ''; };
+    return `<main class="dompet">${dompetAtas(2, '', `<h2>Hutang piutang</h2>`, bulat('utang', 'plus', 'Tambah hutang atau piutang'))}
+    ${!S.utang.length ? `<section class="card">${empty('senang', 'Belum ada hutang piutang. Catat siapa meminjam uang Anda, atau Anda meminjam ke siapa, supaya tidak ada yang lupa.', '<button class="btn primary" data-act="utang">Catat yang pertama</button>')}</section>` : `
+    <div class="kpis"><div>Piutang, uang saya di orang<span class="num good">${secret(totalUtang('piutang'))}</span></div><div>Hutang, harus saya bayar<span class="num ${totalUtang('hutang') ? 'warn' : ''}">${secret(totalUtang('hutang'))}</span></div></div>
+    ${bagian('piutang', 'Berhutang ke saya')}${bagian('hutang', 'Hutang saya')}${!aktif.length ? '<p class="note">Semua sudah lunas.</p>' : ''}
+    ${lunas.length ? `<details class="outang" ${lunas.some(u => u.id === buka.utang) ? 'open' : ''}><summary>Sudah lunas (${lunas.length})</summary><ul>${lunas.slice().reverse().map(kartuUtang).join('')}</ul></details>` : ''}`}</main>`;
+  }
+  function kartuBerandaUtang() {
+    const a = urutUtang(S.utang.filter(u => sisa(u) > 0)); if (!a.length) return ''; const u = a[0], n = tempoUtang(u), pi = totalUtang('piutang'), hu = totalUtang('hutang');
+    return `<a class="card butang" href="#/hutang"><span class="between"><h2>Hutang piutang</h2>${ic('next')}</span><span class="bdua">${pi ? `<span><small class="muted">Piutang</small><b class="num good">${secret(pi)}</b></span>` : ''}${hu ? `<span><small class="muted">Hutang</small><b class="num warn">${secret(hu)}</b></span>` : ''}</span>${n === null ? '' : `<small class="${n < 0 ? 'warn' : 'muted'}">${esc(u.name)}: ${n < 0 ? sisaHari(n).toLowerCase() : 'jatuh tempo ' + sisaHari(n).toLowerCase()}</small>`}</a>`;
+  }
+  function editUtang(id) {
+    const u = utang(id), p = u && pokok(u), byr = u ? terbayar(u) : 0;
+    ask({ title: u ? 'Ubah catatan' : 'Catat hutang piutang', ok: 'Simpan', fields: [...(byr ? [] : [{ k: 'arah', label: 'Siapa yang berhutang?', type: 'select', val: u ? u.arah : 'piutang', opts: [['piutang', 'Orang lain berhutang ke saya'], ['hutang', 'Saya berhutang ke orang lain']] }]), { k: 'name', label: 'Nama orangnya', val: u && u.name }, { k: 'amt', label: 'Jumlah (Rp)', type: 'money', val: u ? u.amt : 0 },
+      { k: 'wallet', label: 'Uangnya lewat dompet', type: 'select', val: u ? (p ? p.wallet : '') : S.wallets[0].id, opts: [...S.wallets.map(w => [w.id, `${w.name} (${secret(bal(w))})`]), ['', 'Tidak lewat dompet, saldo tetap']] }, { k: 'date', label: 'Tanggal meminjam', type: 'date', val: u ? u.date : today(), max: today() }, { k: 'tempo', label: 'Jatuh tempo (opsional)', type: 'date', val: u ? u.tempo : '' }, { k: 'note', label: 'Catatan (opsional)', val: u && u.note }],
+      onOk: v => {
+        const arah = v.arah || u.arah;
+        if (!v.name) return 'Nama orangnya belum diisi.'; if (!v.amt) return 'Isi jumlahnya.'; if (v.amt < byr) return `Sudah dibayar ${rp(byr)}, jadi jumlahnya tidak bisa lebih kecil dari itu.`;
+        if (!v.date) return 'Pilih tanggal meminjam.'; if (v.date > today()) return 'Tanggal meminjam tidak boleh di masa depan.'; if (v.tempo && v.tempo < v.date) return 'Jatuh tempo tidak boleh sebelum tanggal meminjam.';
+        const isi = { arah, name: v.name, amt: v.amt, date: v.date, tempo: v.tempo, note: v.note }, x = u || { id: uid() }; Object.assign(x, isi); if (!u) S.utang.push(x);
+        if (!v.wallet) S.tx = S.tx.filter(t => t !== p);
+        else { const g = { type: jenisUang(arah, true), amt: v.amt, wallet: v.wallet, date: v.date }; if (p) Object.assign(p, g); else S.tx.push({ ...stamp(), ...g, disc: 0, cat: null, note: '', utang: x.id, pokok: true }); }
+        buka.utang = x.id; if (!u) bunyikan(); commit(u ? 'Perubahan disimpan' : arah === 'piutang' ? 'Piutang dicatat' : 'Hutang dicatat');
+      },
+      extra: u ? { label: 'Hapus catatan', run: () => { const ikut = S.tx.filter(t => t.utang === u.id); S.utang = S.utang.filter(x => x !== u); S.tx = S.tx.filter(t => t.utang !== u.id); commit(); toast(ikut.length ? 'Dihapus, saldo dompet dikembalikan' : 'Catatan dihapus', () => { S.utang.push(u); S.tx.push(...ikut); save(); render(); }); } } : null });
+  }
+  function cicil(id) {
+    const u = utang(id), s = sisa(u), pi = u.arah === 'piutang';
+    ask({ title: pi ? `Terima bayaran dari ${u.name}` : `Bayar hutang ke ${u.name}`, text: `Sisanya ${rp(s)}. Ubah jumlahnya kalau dicicil.${pi ? '' : ' Ini hanya mencatat, uangnya tetap Anda kirim sendiri.'}`, ok: 'Catat pembayaran', fields: [{ k: 'amt', label: 'Jumlah dibayar (Rp)', type: 'money', val: s }, { k: 'wallet', label: pi ? 'Masuk ke dompet' : 'Dari dompet', type: 'select', val: (pokok(u) || S.wallets[0]).wallet || S.wallets[0].id, opts: S.wallets.map(w => [w.id, `${w.name} (${secret(bal(w))})`]) }, { k: 'date', label: 'Tanggal bayar', type: 'date', val: today(), max: today() }],
+      onOk: v => {
+        if (!v.amt) return 'Isi jumlahnya.'; if (v.amt > sisa(u)) return `Sisanya hanya ${rp(sisa(u))}.`; if (!v.date) return 'Pilih tanggal bayar.'; if (v.date > today()) return 'Tanggal bayar tidak boleh di masa depan.'; if (v.date < u.date) return 'Tanggal bayar tidak boleh sebelum tanggal meminjam.';
+        const t = { ...stamp(), type: jenisUang(u.arah), amt: v.amt, disc: 0, cat: null, wallet: v.wallet, note: '', date: v.date, utang: u.id }; S.tx.push(t); buka.utang = u.id; if (!save()) return; render();
+        if (!sisa(u)) party(rp(v.amt), pi ? `${u.name} sudah lunas` : `Hutang ke ${u.name} lunas`, 'bangga'); else bunyikan();
+        toast('Pembayaran dicatat', () => { S.tx = S.tx.filter(x => x !== t); save(); render(); });
+      } });
   }
   function kalender(ym) {
     const lead = (D(ym + '-01').getDay() + 6) % 7;
@@ -553,14 +611,14 @@
       <a class="card between menu1" href="#/laporan"><span class="tile garis" style="--c:#4C6E52">${ic('laporan')}</span><span><b>Buat laporan</b><br><span class="small muted">PDF, Excel, atau CSV</span></span>${ic('next')}</a></main>`;
   }
   function historyList() {
-    const q = filter.q.toLowerCase(), list = sorted(ofMonth(M)).filter(t => (!filter.type || t.type === filter.type || (filter.type === 'move' && ['save', 'take'].includes(t.type))) && (!q || (meta(t).name + ' ' + meta(t).sub + ' ' + ((t.type === 'in' ? IN : OUT)[t.cat] || '')).toLowerCase().includes(q)));
+    const q = filter.q.toLowerCase(), list = sorted(ofMonth(M)).filter(t => (!filter.type || t.type === filter.type || (filter.type === 'move' && ['save', 'take'].includes(t.type)) || (filter.type === 'utang' && t.utang)) && (!q || (meta(t).name + ' ' + meta(t).sub + ' ' + ((t.type === 'in' ? IN : OUT)[t.cat] || '')).toLowerCase().includes(q)));
     if (!list.length) return empty('ngantuk', ofMonth(M).length ? 'Tidak ada transaksi yang cocok dengan pencarian ini.' : `Belum ada transaksi di ${monthName(M)}.`, ofMonth(M).length ? '<button class="btn" data-act="clearq">Hapus filter</button>' : '<a class="btn primary" href="#/catat">Catat transaksi</a>');
     return [...new Set(list.map(t => t.date))].map(d => { const a = list.filter(t => t.date === d), i = sum(a.filter(t => t.type === 'in'), t => t.amt), o = sum(a.filter(t => t.type === 'out'), t => t.amt);
       return `<div class="dayhead"><h3 style="font:600 .875rem var(--body)">${dayName(d)}</h3><span>${S.hide ? '' : [i && '+' + rp(i), o && '-' + rp(o)].filter(Boolean).join('  ')}</span></div><ul>${a.map(t => txRow(t)).join('')}</ul>`; }).join('');
   }
   function history_() {
     return `<main>${top('Insight', '', segNav(1) + monthNav())}<section class="card"><input class="search" id="q" type="search" aria-label="Cari transaksi" placeholder="Cari catatan, dompet, kategori" value="${esc(filter.q)}">
-      <div class="chips" style="margin-top:10px" role="group" aria-label="Jenis">${[['', 'Semua'], ['out', 'Pengeluaran'], ['in', 'Pemasukan'], ['move', 'Pindah & nabung']].map(([k, n]) => `<button class="chip" data-act="ftype" data-v="${k}" aria-pressed="${filter.type === k}">${n}</button>`).join('')}</div><div id="hist">${historyList()}</div></section></main>`;
+      <div class="chips" style="margin-top:10px" role="group" aria-label="Jenis">${[['', 'Semua'], ['out', 'Pengeluaran'], ['in', 'Pemasukan'], ['move', 'Pindah & nabung'], ['utang', 'Hutang piutang']].map(([k, n]) => `<button class="chip" data-act="ftype" data-v="${k}" aria-pressed="${filter.type === k}">${n}</button>`).join('')}</div><div id="hist">${historyList()}</div></section></main>`;
   }
   function voucher() {
     const all = S.tx.filter(t => t.type === 'out'), v = sorted(all.filter(t => t.disc)), paid = sum(v, t => t.amt), cut = sum(v, t => t.disc);
@@ -685,14 +743,14 @@
   function cekButir(j, v) { // isi dari HP lain diperiksa seperti cadangan
     const num = n => typeof n === 'number' && isFinite(n), str = s => typeof s === 'string', id = s => str(s) && /^[\w-]+$/.test(s), day = s => str(s) && /^\d{4}-\d\d-\d\d$/.test(s), ym = s => str(s) && /^\d{4}-\d\d$/.test(s);
     if (j === 'u') return POLA_KAT.test(v[0]) && num(v[1]);
-    if (j === 'k') return okKat(v);
+    if (j === 'k') return okKat(v); if (j === 'h') return okUtang(v);
     if (j === 'p') return v[1] && rapiProfil({ [v[0]]: v[1] })[v[0]] === v[1];
     if (j === 's') { const [k, x] = v, d = { theme: { auto: 1, light: 1, dark: 1 }, nuansa: NUANSA, kucing: Kucing.JENIS, huruf: HURUF, pose: POSE, bunyi: Suara.CATAT, meong: Suara.KUCING }[k]; return str(x) && (k === 'name' ? x.length <= 30 : k === 'dismiss' ? day(x) : Object.prototype.hasOwnProperty.call(d, x) || (x === '' && ['pose', 'bunyi', 'meong'].includes(k))); }
     if (!v || typeof v !== 'object' || !id(v.id) || (v.color !== undefined && !str(v.color))) return false;
     if (j === 'w') return str(v.name) && !!KINDS[v.kind] && num(v.init);
     if (j === 'g') return str(v.name) && num(v.target);
     if (j === 'b') return str(v.name) && v.amt > 0 && str(v.cat) && POLA_KAT.test(v.cat) && v.day >= 1 && v.day <= 31 && ym(v.from) && (v.paid === '' || ym(v.paid)) && id(v.wallet);
-    return ['out', 'in', 'move', 'save', 'take'].includes(v.type) && num(v.amt) && day(v.date) && day(v.at) && str(v.note) && id(v.wallet) && (v.type !== 'move' || id(v.to)) && (!['save', 'take'].includes(v.type) || id(v.goal)) && (v.cat == null || /^\w*$/.test(v.cat)) && (v.time == null || /^[\d:.]*$/.test(v.time)) && (v.ikon == null || (str(v.ikon) && POLA_IKON.test(v.ikon)));
+    return ['out', 'in', 'move', 'save', 'take', 'lepas', 'terima'].includes(v.type) && (!['lepas', 'terima'].includes(v.type) || id(v.utang)) && num(v.amt) && day(v.date) && day(v.at) && str(v.note) && id(v.wallet) && (v.type !== 'move' || id(v.to)) && (!['save', 'take'].includes(v.type) || id(v.goal)) && (v.cat == null || /^\w*$/.test(v.cat)) && (v.time == null || /^[\d:.]*$/.test(v.time)) && (v.ikon == null || (str(v.ikon) && POLA_IKON.test(v.ikon)));
   }
   let tundaGambar = 0;
   const sedangIsi = () => F || $('#dlg').open || document.activeElement && document.activeElement.closest('#fprofil, #ikut, #buatsama');
@@ -706,7 +764,7 @@
   });
   function cocokBersama() {
     if (!S.sync) return ''; if (bersama.status !== 'nyala' || Object.keys(S.sync.kirim).length) return '<p class="small muted">Tandanya muncul setelah semua perubahan terkirim.</p>';
-    return `<p class="tanda num">${Sinkron.tanda(S)}</p><p class="small muted">${S.wallets.length} kartu, ${S.tx.length} transaksi, ${S.bills.length} tagihan, ${S.goals.length} target.</p>`;
+    return `<p class="tanda num">${Sinkron.tanda(S)}</p><p class="small muted">${S.wallets.length} kartu, ${S.tx.length} transaksi, ${S.bills.length} tagihan, ${S.utang.length} hutang piutang, ${S.goals.length} target.</p>`;
   }
   function statusBersama() {
     const n = S.sync ? Object.keys(S.sync.kirim).length : 0;
@@ -764,15 +822,16 @@
       const t = S.tx.find(x => x.id === arg);
       if (!t) { location.replace('#/'); return; }
       if (t.type === 'save' || t.type === 'take') view = `<main>${top('Transaksi tabungan', '#/riwayat')}<section class="card stack"><ul>${txRow(t, true)}</ul><button class="btn danger" data-act="del" data-id="${t.id}">${ic('trash')}Hapus transaksi</button></section></main>`;
+      else if (t.type === 'lepas' || t.type === 'terima') view = `<main>${top('Transaksi hutang piutang', '#/riwayat')}<section class="card stack"><ul>${txRow(t, true)}</ul><button class="btn primary" data-act="keutang" data-id="${t.utang}">Buka catatannya</button>${t.pokok ? '' : `<button class="btn danger" data-act="del" data-id="${t.id}">${ic('trash')}Hapus pembayaran</button>`}</section></main>`;
       else { if (!F || F.editId !== arg) F = { text: '', items: [{ ...blank(), ...t, to: t.to || (S.wallets.find(w => w.id !== t.wallet) || {}).id, alts: [], touched: {} }], i: 0, editId: arg }; view = `<main>${top('Ubah transaksi', '#/riwayat')}<form id="form" class="stack" novalidate>${formView()}</form></main>`; }
     } else if (page === 'cek' && arg) {
       const x = S.inbox.find(y => y.id === arg);
       if (!x) { location.replace('#/cek'); return; }
       if (!F || F.inbox !== arg) F = { text: '', items: [{ ...blank(), ...fixed(x), alts: [], touched: {} }], i: 0, inbox: arg };
       view = `<main>${top('Cek transaksi', '#/cek')}<p class="note small"><b>${esc(x.app)}</b><br>${esc(x.raw)}</p><form id="form" class="stack" novalidate>${formView()}</form></main>`;
-    } else view = ({ '': home, cek: inboxPage, notif: notifPage, rencana: plan, dompet: walletsPage, tagihan: billsPage, insight, riwayat: history_, voucher, streak: streakPage, profil: profilPage, setelan, kategori: kategoriPage, laporan: laporanPage, panduan: panduanPage, bersama: bersamaPage }[page] || home)();
+    } else view = ({ '': home, cek: inboxPage, notif: notifPage, rencana: plan, dompet: walletsPage, tagihan: billsPage, hutang: utangPage, insight, riwayat: history_, voucher, streak: streakPage, profil: profilPage, setelan, kategori: kategoriPage, laporan: laporanPage, panduan: panduanPage, bersama: bersamaPage }[page] || home)();
     if (page !== 'catat' && page !== 'ubah' && !(page === 'cek' && arg)) F = null;
-    const on = { tagihan: 'dompet', riwayat: 'insight', voucher: 'insight', ubah: 'insight', streak: '', cek: '', notif: 'x', profil: 'x', setelan: 'x', kategori: 'x', panduan: 'x', laporan: 'insight', bersama: 'x' }[page];
+    const on = { tagihan: 'dompet', hutang: 'dompet', riwayat: 'insight', voucher: 'insight', ubah: 'insight', streak: '', cek: '', notif: 'x', profil: 'x', setelan: 'x', kategori: 'x', panduan: 'x', laporan: 'insight', bersama: 'x' }[page];
     app.innerHTML = view + `<nav class="tabs" aria-label="Utama">${TABS.map(([h, i, n]) => `<a href="${h}" aria-label="${n}" class="${i === 'plus' ? 'main' : ''}" ${h === '#/' + (on === undefined ? page : on) ? 'aria-current="page"' : ''}>${ic(i)}<span>${n}</span></a>`).join('')}</nav>`;
     kepala(); muatkan();
     if (focus) { scrollTo(0, 0); const h = $('h1'); if (h) h.focus({ preventScroll: true }); }
@@ -780,7 +839,7 @@
   const go = h => { if (location.hash === h) render(true); else location.hash = h; };
   // nominal panjang mengecil sampai muat satu baris, tidak pernah terpotong
   function muatkan() {
-    document.querySelectorAll('.num.big, .num.lead, .kpis .num, #party .num').forEach(e => {
+    document.querySelectorAll('.num.big, .num.lead, .kpis .num, .bdua .num, #party .num').forEach(e => {
       e.style.fontSize = ''; const w = e.matches('.big') ? e.parentNode : e, isi = x => { const c = getComputedStyle(x); return x.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); }, r = document.createRange(); r.selectNodeContents(e);
       const ada = isi(w) - (w === e ? 0 : 16), perlu = r.getBoundingClientRect().width; if (ada > 0 && perlu > ada) e.style.fontSize = Math.max(10, Math.floor(parseFloat(getComputedStyle(e).fontSize) * ada / perlu * 10 - 1) / 10) + 'px';
     });
@@ -816,7 +875,7 @@
   /* Dialog generik: fields = [{k,label,type:'text'|'money'|'select',val,opts}] */
   function ask({ title, text, fields = [], ok, danger, onOk, extra, lihat }) {
     const dlg = $('#dlg');
-    dlg.innerHTML = `<form class="stack" novalidate><h2 id="dlg-title">${esc(title)}</h2>${text ? `<p class="muted">${esc(text)}</p>` : ''}${lihat ? '<div class="pra" aria-hidden="true"></div>' : ''}${fields.map(f => f.type === 'ikon' ? kolomIkon(f) : f.type === 'corak' ? `<fieldset class="pcorak"><legend>${esc(f.label)}</legend><div>${[['', 'Otomatis'], ...Object.entries(CORAK)].map(([k, n]) => `<label><input type="radio" name="d-${f.k}" value="${k}" ${k === (f.val || '') ? 'checked' : ''}><i class="kb" data-pola="${k || 'x'}">${k ? '' : 'Auto'}</i><small>${n}</small></label>`).join('')}</div></fieldset>` : f.type === 'logo' ? `<fieldset class="plogo"><legend>${esc(f.label)}</legend><input type="search" class="search" data-saring aria-label="Cari ${esc(f.label.toLowerCase())}" placeholder="Cari, ${f.opts.length} pilihan" autocomplete="off"><p class="small muted kosong" hidden>Tidak ketemu. Pilih "Tanpa logo" lalu tulis namanya.</p><div>${[['', 'Otomatis'], ['-', 'Tanpa logo'], ...f.opts.map(k => [k, MEREK[k].n])].map(([k, n]) => `<label data-n="${esc(n.toLowerCase())}"><input type="radio" name="d-${f.k}" value="${k}" ${k === (f.val || '') ? 'checked' : ''}><i>${k && k !== '-' ? `<img src="logo/${k}.svg" alt="" loading="lazy">` : ic(k ? 'eyeoff' : 'check')}</i><small>${esc(n)}</small></label>`).join('')}</div></fieldset>` : f.type === 'color' ? `<fieldset class="warna"><legend>${esc(f.label)}</legend>${[['', 'Otomatis', ''], ...Object.entries(WARNA).map(([k, [n, c]]) => [k, n, c])].map(([k, n, c]) => `<label title="${n}"><input type="radio" name="d-${f.k}" value="${k}" aria-label="${n}" ${k === (f.val || '') ? 'checked' : ''}><i style="${c ? 'background:' + c : ''}">${c ? '' : 'Auto'}</i></label>`).join('')}</fieldset>` : `<div class="field"><label for="d-${f.k}">${esc(f.label)}</label>${f.type === 'select' ? `<select id="d-${f.k}">${f.opts.map(([v, n]) => `<option value="${v}" ${v === f.val ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : `<input id="d-${f.k}" ${f.type === 'money' ? 'data-money inputmode="decimal" placeholder="0,00"' : f.type === 'bulat' ? 'data-money="bulat" inputmode="numeric" placeholder="0"' : f.type === 'angka4' ? 'inputmode="numeric" maxlength="4" placeholder="1234"' : 'maxlength="40"'} autocomplete="off" value="${esc(f.type === 'money' ? group(f.val) : f.val || '')}">`}</div>`).join('')}
+    dlg.innerHTML = `<form class="stack" novalidate><h2 id="dlg-title">${esc(title)}</h2>${text ? `<p class="muted">${esc(text)}</p>` : ''}${lihat ? '<div class="pra" aria-hidden="true"></div>' : ''}${fields.map(f => f.type === 'ikon' ? kolomIkon(f) : f.type === 'corak' ? `<fieldset class="pcorak"><legend>${esc(f.label)}</legend><div>${[['', 'Otomatis'], ...Object.entries(CORAK)].map(([k, n]) => `<label><input type="radio" name="d-${f.k}" value="${k}" ${k === (f.val || '') ? 'checked' : ''}><i class="kb" data-pola="${k || 'x'}">${k ? '' : 'Auto'}</i><small>${n}</small></label>`).join('')}</div></fieldset>` : f.type === 'logo' ? `<fieldset class="plogo"><legend>${esc(f.label)}</legend><input type="search" class="search" data-saring aria-label="Cari ${esc(f.label.toLowerCase())}" placeholder="Cari, ${f.opts.length} pilihan" autocomplete="off"><p class="small muted kosong" hidden>Tidak ketemu. Pilih "Tanpa logo" lalu tulis namanya.</p><div>${[['', 'Otomatis'], ['-', 'Tanpa logo'], ...f.opts.map(k => [k, MEREK[k].n])].map(([k, n]) => `<label data-n="${esc(n.toLowerCase())}"><input type="radio" name="d-${f.k}" value="${k}" ${k === (f.val || '') ? 'checked' : ''}><i>${k && k !== '-' ? `<img src="logo/${k}.svg" alt="" loading="lazy">` : ic(k ? 'eyeoff' : 'check')}</i><small>${esc(n)}</small></label>`).join('')}</div></fieldset>` : f.type === 'color' ? `<fieldset class="warna"><legend>${esc(f.label)}</legend>${[['', 'Otomatis', ''], ...Object.entries(WARNA).map(([k, [n, c]]) => [k, n, c])].map(([k, n, c]) => `<label title="${n}"><input type="radio" name="d-${f.k}" value="${k}" aria-label="${n}" ${k === (f.val || '') ? 'checked' : ''}><i style="${c ? 'background:' + c : ''}">${c ? '' : 'Auto'}</i></label>`).join('')}</fieldset>` : `<div class="field"><label for="d-${f.k}">${esc(f.label)}</label>${f.type === 'select' ? `<select id="d-${f.k}">${f.opts.map(([v, n]) => `<option value="${v}" ${v === f.val ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : `<input id="d-${f.k}" ${f.type === 'money' ? 'data-money inputmode="decimal" placeholder="0,00"' : f.type === 'bulat' ? 'data-money="bulat" inputmode="numeric" placeholder="0"' : f.type === 'angka4' ? 'inputmode="numeric" maxlength="4" placeholder="1234"' : f.type === 'date' ? `type="date" ${f.max ? `max="${f.max}"` : ''}` : 'maxlength="40"'} autocomplete="off" value="${esc(f.type === 'money' ? group(f.val) : f.val || '')}">`}</div>`).join('')}
       <p class="err" role="alert"></p><div class="row"><button type="button" class="btn" data-x>Batal</button><button class="btn ${danger ? 'danger' : 'primary'}">${esc(ok)}</button></div>${extra ? `<button type="button" class="btn danger" data-extra>${esc(extra.label)}</button>` : ''}</form>`;
     // memilih logo sekaligus mengisi nama, selama nama itu belum diketik sendiri
     dlg.querySelectorAll('.plogo input[type=radio]').forEach(x => { x.onchange = () => { const n = $('#d-name'), k = $('#d-kind'), m = MEREK[x.value]; if (!m) return; if (!n.value || Object.values(MEREK).some(y => y.n === n.value)) n.value = m.n; if (k && m.j) k.value = m.j; }; });
@@ -1043,6 +1102,8 @@
       bills: [['PLN Listrik', 450000, 'tagihan', 1], ['IndiHome', 350000, 'tagihan', 7], ['Spotify', 54990, 'hiburan', 12], ['Netflix', 186000, 'hiburan', 20]].map(([name, amt, c, n], i) => { const d = addDays(t, n); return { id: 'b' + i, name, amt, cat: c, day: D(d).getDate(), wallet: 'd1', from: d.slice(0, 7), paid: '' }; }),
       tx: x.map((r, i) => ({ id: 'x' + String(50 - i), type: r[1], amt: r[2], disc: r[6] || 0, cat: r[3], wallet: r[4], to: null, note: r[5], date: addDays(t, -r[0]), at: addDays(t, -r[0]), time: '12:' + String(50 - i) })) };
     S.tx.push({ id: 'x99', type: 'save', amt: 750000, disc: 0, cat: null, wallet: 'd1', to: null, goal: 'g1', note: '', date: addDays(t, -4), at: addDays(t, -4), time: '18:00' });
+    S.utang = [{ id: 'h1', arah: 'piutang', name: 'Andi', amt: 500000, date: addDays(t, -9), tempo: addDays(t, 5), note: 'Servis motor' }, { id: 'h2', arah: 'hutang', name: 'Rina', amt: 150000, date: addDays(t, -6), tempo: '', note: '' }];
+    S.tx.push(...[['x96', 'lepas', 500000, 'h1', 9, true], ['x97', 'terima', 200000, 'h1', 2], ['x98', 'terima', 150000, 'h2', 6, true]].map(([id, type, amt, u, n, p]) => ({ id, type, amt, disc: 0, cat: null, wallet: 'd1', note: '', date: addDays(t, -n), at: addDays(t, -n), time: '17:00', utang: u, ...(p ? { pokok: true } : {}) })));
     save(); go('#/'); toast('Ini data contoh. Hapus kapan saja lewat Setelan.');
   }
 
@@ -1070,11 +1131,12 @@
     month(b) { M = shiftMonth(M, +b.dataset.n); render(); const x = $(`[data-act=month][data-n="${b.dataset.n}"]`); if (x) x.focus(); }, ftype(b) { filter.type = b.dataset.v; render(); $(`[data-act=ftype][data-v="${filter.type}"]`).focus(); }, clearq() { filter = { type: '', q: '' }; render(); },
     theme(b) { S.theme = b.dataset.v; save(); theme(); render(); $(`[data-act=theme][data-v="${S.theme}"]`).focus(); },
     backup() { download(`cadangan-finfree-${today()}.json`, JSON.stringify({ ...S, inbox: [], apps: {}, pin: null, sync: null }), 'application/json'); BR || toast('Cadangan diunduh'); }, restore() { if (S.sync) return toast('Putuskan Catatan bersama dulu, supaya cadangan tidak menimpa HP lain.'); $('#restore').value = ''; $('#restore').click(); },
-    wipe() { ask({ title: 'Hapus semua data?', text: `${S.tx.length} transaksi, dompet, anggaran, dan target akan hilang dan tidak bisa dikembalikan.${S.sync ? ' HP lain di Catatan bersama tidak terpengaruh.' : ''}`, ok: 'Hapus semua', danger: true, onOk() { S = { ...fresh(), theme: S.theme, nuansa: S.nuansa }; bersama.putus(); save(); syncApps(); go('#/'); } }); },
+    wipe() { ask({ title: 'Hapus semua data?', text: `${S.tx.length} transaksi, dompet, anggaran, hutang piutang, dan target akan hilang dan tidak bisa dikembalikan.${S.sync ? ' HP lain di Catatan bersama tidak terpengaruh.' : ''}`, ok: 'Hapus semua', danger: true, onOk() { S = { ...fresh(), theme: S.theme, nuansa: S.nuansa }; bersama.putus(); save(); syncApps(); go('#/'); } }); },
     take(b) { takeInbox(S.inbox.filter(x => x.id === b.dataset.id)); }, takeall() { takeInbox(S.inbox.filter(x => x.sure && !twin(x))); },
     skip(b) { const x = S.inbox.find(y => y.id === b.dataset.id); S.inbox = S.inbox.filter(y => y !== x); save(); render(); toast('Notifikasi diabaikan', () => { S.inbox.push(x); save(); render(); }); },
-    buka(b) { const { jenis, id } = b.dataset; buka[jenis] = id; const y = scrollY; render(); scrollTo(0, y); $(`[data-act=buka][data-id="${id}"]`).focus({ preventScroll: true }); },
+    buka(b) { const { jenis, id } = b.dataset; buka[jenis] = jenis === 'utang' && buka.utang === id ? null : id; const y = scrollY; render(); scrollTo(0, y); $(`[data-act=buka][data-id="${id}"]`).focus({ preventScroll: true }); },
     mutasi(b) { filter = { type: '', q: wal(b.dataset.id).name }; go('#/riwayat'); }, lihat(b) { lihat = b.dataset.v; render(); $(`[data-act=lihat][data-v="${lihat}"]`).focus(); },
+    utang(b) { editUtang(b.dataset.id); }, cicil(b) { cicil(b.dataset.id); }, keutang(b) { buka.utang = b.dataset.id; go('#/hutang'); },
     bill(b) { editBill(b.dataset.id); }, bayar(b) { payBill(b.dataset.id); },
     nuansa(b) { S.nuansa = b.dataset.v; save(); theme(); render(); $(`[data-act=nuansa][data-v="${S.nuansa}"]`).focus(); },
     sembunyi(b) { S.hide = !S.hide; save(); render(); $('[data-act=sembunyi]').focus(); }, pin() { kunci(S.pin ? 'lepas' : 'buat'); },

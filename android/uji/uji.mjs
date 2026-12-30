@@ -119,6 +119,14 @@ await tahan(async () => {
   await J(`location.hash='#/';await W(400)`);
 });
 
+// Hutang piutang: saldo ikut berubah, lalu dihapus supaya hitungan uji berikutnya tetap
+await J(`location.hash='#/hutang';await W(500);q('main [data-act=utang]').click();await W(300);q('#d-name').value='Budi';q('#d-amt').value='50.000,50';q('#dlg form .primary').click();await W(500)`);
+cek('piutang tersimpan', await J(`const g=G();return g.utang.length===1&&g.utang[0].amt===50000.5&&g.tx.some(t=>t.type==='lepas'&&t.pokok)&&q('.orang').getBoundingClientRect().right<=innerWidth`));
+await J(`q('[data-act=cicil]').click();await W(300);q('#d-amt').value='20.000';q('#dlg form .primary').click();await W(600)`);
+cek('cicilan mengurangi sisa', await J(`return q('.okepala .r').textContent.includes('30.000,50')`), await J(`return (q('.orang')||{}).textContent`)); shot('25-hutang');
+await J(`q('.orang [data-act=utang]').click();await W(300);q('#dlg [data-extra]').click();await W(500)`);
+cek('hapus piutang mengembalikan catatan', await J(`const g=G();return !g.utang.length&&!g.tx.some(t=>t.utang)`));
+
 // Tagihan, nuansa, dan kunci PIN
 await J(`location.hash='#/tagihan';await W(500);q('main [data-act=bill]').click();await W(300);q('#d-name').value='Listrik';q('#d-amt').value='450.000';q('#dlg form .primary').click();await W(500)`);
 cek('tagihan tersimpan dengan hitung mundur', await J(`const b=G().bills;return b.length===1&&b[0].amt===450000&&!!q('.lembar .pill').textContent`)); shot('11-tagihan');

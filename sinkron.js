@@ -23,7 +23,7 @@
     return (b >>> 0).toString(16).padStart(8, '0') + (a >>> 0).toString(16).padStart(8, '0');
   }
 
-  const LARIK = { w: 'wallets', x: 'tx', g: 'goals', b: 'bills', k: 'kat' };
+  const LARIK = { w: 'wallets', x: 'tx', g: 'goals', b: 'bills', k: 'kat', h: 'utang' };
   // setelan yang ikut sama di semua HP, dengan nilai bawaannya. Nilai bawaan tidak dikirim: butir yang hilang berarti kembali ke bawaan
   const AWAL = { name: '', theme: 'auto', dismiss: '', nuansa: 'lime', pose: '', kucing: 'putih', huruf: 'jakarta', bunyi: 'koin', meong: 'mungil' };
   const PETA = { u: 1, s: 1, p: 1 }, punya = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -77,12 +77,12 @@
       if (j === 's') { S[id] = v === null ? AWAL[id] : v; return; }
       if (PETA[j]) { const o = j === 'u' ? S.budgets : S.profil || (S.profil = {}); if (v === null) delete o[id]; else o[id] = v; return; }
       const a = S[LARIK[j]] || (S[LARIK[j]] = []), i = a.findIndex(x => x.id === id);
-      if (v === null) { if (j === 'w' || j === 'g') hapus.push([k, j, id]); else if (i >= 0) a.splice(i, 1); return; }
+      if (v === null) { if (j === 'w' || j === 'g' || j === 'h') hapus.push([k, j, id]); else if (i >= 0) a.splice(i, 1); return; }
       if (i < 0) a.push(v); else { Object.keys(a[i]).forEach(q => { if (!(q in v)) delete a[i][q]; }); Object.assign(a[i], v); } // objek yang sama, supaya dialog yang terbuka tetap merujuk data benar
     });
-    // Dompet atau target yang masih dipakai tidak boleh hilang, walau HP lain menghapusnya
-    const pakai = { w: new Set(), g: new Set() };
-    S.tx.forEach(t => { pakai.w.add(t.wallet); if (t.type === 'move') pakai.w.add(t.to); if (t.type === 'save' || t.type === 'take') pakai.g.add(t.goal); });
+    // Dompet, target, atau hutang yang masih dipakai tidak boleh hilang, walau HP lain menghapusnya
+    const pakai = { w: new Set(), g: new Set(), h: new Set() };
+    S.tx.forEach(t => { pakai.w.add(t.wallet); if (t.type === 'move') pakai.w.add(t.to); if (t.type === 'save' || t.type === 'take') pakai.g.add(t.goal); if (t.utang) pakai.h.add(t.utang); });
     S.bills.forEach(b => pakai.w.add(b.wallet));
     const hidupkan = (k, v) => { base[k] = [Math.max(now, base[k] ? base[k][0] + 1 : 0), sidik(rapi(v))]; kirim[k] = 1; ubah = true; };
     hapus.forEach(([k, j, id]) => {
@@ -91,6 +91,8 @@
     });
     pakai.w.forEach(id => { if (!S.wallets.some(w => w.id === id)) { const v = { id, name: 'Dompet lama', kind: 'cash', init: 0 }; S.wallets.push(v); hidupkan('w:' + id, v); } });
     pakai.g.forEach(id => { if (!S.goals.some(g => g.id === id)) { const v = { id, name: 'Target lama', target: 0 }; S.goals.push(v); hidupkan('g:' + id, v); } });
+    pakai.h.forEach(id => { if ((S.utang || (S.utang = [])).some(u => u.id === id)) return;
+      const a = S.tx.filter(t => t.utang === id), p = a.find(t => t.pokok), t = p || a[0], v = { id, arah: (t.type === 'lepas') === !!p ? 'piutang' : 'hutang', name: 'Catatan lama', amt: p ? p.amt : Math.round(a.reduce((n, x) => n + x.amt, 0) * 100) / 100, date: a.map(x => x.date).sort()[0], tempo: '', note: '' }; S.utang.push(v); hidupkan('h:' + id, v); });
     urutkan(S); return ubah;
   }
 
@@ -230,7 +232,7 @@
     }
     async function ikut(kode) {
       const s = { ...kode, base: {}, kirim: {} }, kk = await siap(s), o = await minta(url(s, kk.ruang)); if (!o) return false;
-      const d = await bukaSemua(kk, o), baru = { wallets: [], tx: [], goals: [], bills: [], kat: [], budgets: {}, profil: {}, ...AWAL, sync: s }, adaSetel = d.some(x => /^[sp]:/.test(x[0]));
+      const d = await bukaSemua(kk, o), baru = { wallets: [], tx: [], goals: [], bills: [], kat: [], utang: [], budgets: {}, profil: {}, ...AWAL, sync: s }, adaSetel = d.some(x => /^[sp]:/.test(x[0]));
       gabung(baru, d, Date.now(), cek); if (!baru.wallets.length) return false;
       if (adaSetel) s.setel = 1; else { delete baru.profil; Object.keys(AWAL).forEach(k => { delete baru[k]; }); } // HP pertama masih versi lama: pakai setelan sendiri
       Object.assign(ambil(), baru); simpan(); berubah(); sambung(); return true;
