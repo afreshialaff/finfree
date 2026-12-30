@@ -78,7 +78,8 @@ jobs:
           target: google_apis
           profile: pixel_5
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          # Di Android 14 dan 15, swiftshader_indirect membekukan seluruh emulator saat ada animasi terus-menerus; swangle tidak
+          emulator-options: -no-window -gpu ${{ matrix.api == 29 && 'swiftshader_indirect' || 'swangle_indirect' }} -noaudio -no-boot-anim -camera-back none
           script: node android/uji/uji.mjs keluar/uji.apk keluar/finfree.apk keluar/lama.apk keluar/uji-ringan.apk keluar/finfree-notifikasi.apk
       - name: Catatan kernel bila gagal
         if: failure()
