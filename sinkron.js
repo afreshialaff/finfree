@@ -23,7 +23,7 @@
     return (b >>> 0).toString(16).padStart(8, '0') + (a >>> 0).toString(16).padStart(8, '0');
   }
 
-  const LARIK = { w: 'wallets', x: 'tx', g: 'goals', b: 'bills', k: 'kat', h: 'utang' };
+  const LARIK = { w: 'wallets', x: 'tx', g: 'goals', b: 'bills', k: 'kat', h: 'utang', r: 'rutin' };
   // setelan yang ikut sama di semua HP, dengan nilai bawaannya. Nilai bawaan tidak dikirim: butir yang hilang berarti kembali ke bawaan
   const AWAL = { name: '', theme: 'auto', dismiss: '', nuansa: 'lime', pose: '', kucing: 'putih', huruf: 'jakarta', bunyi: 'koin', meong: 'mungil' };
   const PETA = { u: 1, s: 1, p: 1 }, punya = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -54,7 +54,9 @@
     const setel = k => k[0] === 's' || k[0] === 'p', dulu = S.sync.setel ? 0 : 1 + Object.keys(kini).filter(setel).length;
     const ubah = (k, h) => { base[k] = [base[k] ? Math.max(now, base[k][0] + 1) : dulu && setel(k) ? dulu : now, h]; kirim[k] = 1; ada = true; };
     S.sync.setel = 1;
-    Object.keys(kini).forEach(k => { const h = sidik(rapi(kini[k])); if (!base[k] || base[k][1] !== h) ubah(k, h); });
+    Object.keys(kini).forEach(k => { const h = sidik(rapi(kini[k])), v = kini[k]; if (base[k] && base[k][1] === h) return;
+      // transaksi rutin dibuat sendiri oleh tiap HP: waktunya tanggal jatuhnya, supaya tidak menimpa perubahan atau hapusan dari HP lain
+      if (!base[k] && k[0] === 'x' && v.rutin) { base[k] = [Date.parse(v.date) || 0, h]; kirim[k] = 1; ada = true; } else ubah(k, h); });
     Object.keys(base).forEach(k => { if (base[k][1] && !(k in kini)) ubah(k, ''); });
     return ada;
   }
@@ -84,6 +86,7 @@
     const pakai = { w: new Set(), g: new Set(), h: new Set() };
     S.tx.forEach(t => { pakai.w.add(t.wallet); if (t.type === 'move') pakai.w.add(t.to); if (t.type === 'save' || t.type === 'take') pakai.g.add(t.goal); if (t.utang) pakai.h.add(t.utang); });
     S.bills.forEach(b => pakai.w.add(b.wallet));
+    (S.rutin || []).forEach(r => { pakai.w.add(r.wallet); if (r.type === 'save') pakai.g.add(r.goal); });
     const hidupkan = (k, v) => { base[k] = [Math.max(now, base[k] ? base[k][0] + 1 : 0), sidik(rapi(v))]; kirim[k] = 1; ubah = true; };
     hapus.forEach(([k, j, id]) => {
       const a = S[LARIK[j]], i = a.findIndex(x => x.id === id); if (i < 0) return;
@@ -232,7 +235,7 @@
     }
     async function ikut(kode) {
       const s = { ...kode, base: {}, kirim: {} }, kk = await siap(s), o = await minta(url(s, kk.ruang)); if (!o) return false;
-      const d = await bukaSemua(kk, o), baru = { wallets: [], tx: [], goals: [], bills: [], kat: [], utang: [], budgets: {}, profil: {}, ...AWAL, sync: s }, adaSetel = d.some(x => /^[sp]:/.test(x[0]));
+      const d = await bukaSemua(kk, o), baru = { wallets: [], tx: [], goals: [], bills: [], kat: [], utang: [], rutin: [], budgets: {}, profil: {}, ...AWAL, sync: s }, adaSetel = d.some(x => /^[sp]:/.test(x[0]));
       gabung(baru, d, Date.now(), cek); if (!baru.wallets.length) return false;
       if (adaSetel) s.setel = 1; else { delete baru.profil; Object.keys(AWAL).forEach(k => { delete baru[k]; }); } // HP pertama masih versi lama: pakai setelan sendiri
       Object.assign(ambil(), baru); simpan(); berubah(); sambung(); return true;

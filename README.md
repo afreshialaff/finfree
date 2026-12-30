@@ -13,6 +13,13 @@ Memakai Firebase Realtime Database milik Anda sendiri. Isi dikunci di HP (AES-GC
 
 Langkah yang sama ada di aplikasi: Setelan > Panduan dua HP. Pakai versi yang sama di kedua HP supaya semuanya ikut terbaca. Catatan, profil, dan tampilan sama di semua HP; PIN dan tombol sembunyikan saldo tetap per HP. Tanda kecocokan yang sama di halaman Catatan bersama berarti isinya sama persis.
 
+## Hutang piutang, transaksi rutin, dan pengingat
+
+- Dompet > Hutang: catat piutang dan hutang, cicilan bulanan, pembayaran, sisa yang diikhlaskan, dan patungan. Nomor kontak opsional; dipakai untuk membuka WhatsApp dengan pesan yang sudah terisi atau papan telepon. Pengguna sendiri yang menekan kirim atau panggil.
+- Tombol Ambil dari kontak memakai pemilih kontak Android, tanpa izin membaca seluruh kontak.
+- Rencana > Transaksi rutin tercatat sendiri tiap bulan, juga untuk bulan yang terlewat selama aplikasi tidak dibuka (paling lama setahun).
+- Setelan > Pengingat jatuh tempo (hanya aplikasi Android) memakai alarm biasa di HP, tanpa server.
+
 ## Dua APK
 
 - `finfree.apk`: unduhan utama, tanpa akses notifikasi. Teks notifikasi bisa ditempel atau dikirim lewat menu Bagikan.

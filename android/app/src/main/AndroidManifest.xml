@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Hanya untuk Catatan bersama. MainActivity.firebase() menolak semua tujuan lain. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Pengingat jatuh tempo: baru diminta saat pengguna menyalakannya di Setelan. Dijadwalkan lagi setelah HP dinyalakan ulang. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <queries>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
         <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
@@ -13,6 +16,9 @@
             <!-- "Bagikan ke FinFree": teks notifikasi atau gambar bukti transfer. Hasilnya selalu dicek pengguna sebelum disimpan. -->
             <intent-filter android:label="Catat di FinFree"><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /><data android:mimeType="image/*" /></intent-filter>
         </activity>
+        <receiver android:name=".Pengingat" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
+        </receiver>
         <provider android:name=".PhotoProvider" android:authorities="id.finfree.app.foto" android:exported="false" android:grantUriPermissions="true" />
     </application>
 </manifest>

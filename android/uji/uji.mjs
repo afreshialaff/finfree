@@ -127,6 +127,22 @@ cek('cicilan mengurangi sisa', await J(`return q('.okepala .r').textContent.incl
 await J(`q('.orang [data-act=utang]').click();await W(300);q('#dlg [data-extra]').click();await W(500)`);
 cek('hapus piutang mengembalikan catatan', await J(`const g=G();return !g.utang.length&&!g.tx.some(t=>t.utang)`));
 
+// Kontak dan pengingat jatuh tempo
+await tahan(async () => {
+  start(); await W(500); await J(`location.hash='#/hutang';await W(500);q('main [data-act=utang]').click();await W(300);q('[data-act=kontakhp]').click()`); await W(3500);
+  const depan = sh('dumpsys activity activities | grep -m3 -i resumed'); shot('26-kontak');
+  cek('Ambil dari kontak membuka aplikasi kontak', !depan.includes(PKG) && /contact/i.test(depan), depan);
+  sh('input keyevent KEYCODE_BACK'); await W(1000); start(); await W(500);
+  cek('kontak mengisi formulir', await J(`onFinFreeContact('Budi','+62 812-3456-7890');const r=q('#d-name').value==='Budi'&&q('#d-hp').value==='+6281234567890';q('#dlg [data-x]').click();return r`));
+  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS 2>/dev/null || true`);
+  cek('notifikasi pengingat diizinkan', await J(`return FinFreeAndroid.remindersAllowed()`));
+  await J(`FinFreeAndroid.setReminders(JSON.stringify([{at:Date.now()+4000,judul:'Hari ini: Uji Alarm',isi:'Piutang Rp 5',hal:'hutang'},{at:Date.now()+864e5,judul:'Besok sekali',isi:'x',hal:'hutang'}]))`);
+  cek('pengingat muncul pada waktunya', await until(() => sh('dumpsys notification --noredact').includes('Hari ini: Uji Alarm'), 90000), sh(`dumpsys alarm | grep -A4 ${PKG} | head -20`));
+  cek('pengingat yang belum waktunya tidak muncul', !sh('dumpsys notification --noredact').includes('Besok sekali')); sh('cmd statusbar expand-notifications'); await W(1200); shot('27-pengingat'); sh('cmd statusbar collapse'); await W(600);
+  await J(`FinFreeAndroid.setReminders('[]');location.hash='#/'`); sh(`am start -n ${PKG}/${PKG}.MainActivity --es hal hutang`);
+  cek('pengingat membuka halaman hutang', await until(() => J(`return location.hash==='#/hutang'`)));
+});
+
 // Tagihan, nuansa, dan kunci PIN
 await J(`location.hash='#/tagihan';await W(500);q('main [data-act=bill]').click();await W(300);q('#d-name').value='Listrik';q('#d-amt').value='450.000';q('#dlg form .primary').click();await W(500)`);
 cek('tagihan tersimpan dengan hitung mundur', await J(`const b=G().bills;return b.length===1&&b[0].amt===450000&&!!q('.lembar .pill').textContent`)); shot('11-tagihan');

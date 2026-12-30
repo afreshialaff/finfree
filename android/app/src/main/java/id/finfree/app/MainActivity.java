@@ -8,13 +8,16 @@ import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.media.ExifInterface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.speech.RecognizerIntent;
@@ -45,7 +48,7 @@ import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final String HOST = "finfree.local", HOME = "https://" + HOST + "/index.html";
-    private static final int FILE = 1, SPEECH = 2, SAVE = 3;
+    private static final int FILE = 1, SPEECH = 2, SAVE = 3, KONTAK = 4, IZIN = 5;
     private static WeakReference<MainActivity> live = new WeakReference<>(null);
 
     private WebView web;
@@ -79,13 +82,43 @@ public class MainActivity extends Activity {
         if (p.contains("latar")) paintBars(p.getInt("latar", 0), p.getBoolean("gelap", false));
         live = new WeakReference<>(this);
         if (state == null) simpanBagikan(getIntent());
-        web.loadUrl(HOME);
+        web.loadUrl(HOME + tujuan(getIntent()));
     }
 
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         simpanBagikan(i); // onResume sesudah ini memberi tahu halaman web
+        String t = tujuan(i);
+        if (!t.isEmpty()) js("location.hash=" + JSONObject.quote(t));
+    }
+
+    /** Halaman yang dibuka dari notifikasi pengingat. */
+    private static String tujuan(Intent i) {
+        String h = i == null ? null : i.getStringExtra("hal");
+        return "hutang".equals(h) || "tagihan".equals(h) ? "#/" + h : "";
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] izin, int[] hasil) {
+        super.onRequestPermissionsResult(code, izin, hasil);
+        if (code != IZIN) return;
+        js("window.onFinFreeIzin && onFinFreeIzin()");
+        if (!Pengingat.boleh(this)) toast("Izin notifikasi belum diberikan, jadi pengingat tidak akan muncul.");
+    }
+
+    /** Satu kontak yang dipilih pengguna. Pemilihnya memberi izin sekali untuk kontak itu saja. */
+    private void bacaKontak(Uri u) {
+        try (Cursor c = getContentResolver().query(u, new String[] {Phone.DISPLAY_NAME, Phone.NUMBER}, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                String nama = c.getString(0), nomor = c.getString(1);
+                js("onFinFreeContact(" + JSONObject.quote(nama == null ? "" : nama) + "," + JSONObject.quote(nomor == null ? "" : nomor) + ")");
+                return;
+            }
+        } catch (RuntimeException e) {
+            // aplikasi kontak tidak memberi izin: jatuh ke pesan di bawah
+        }
+        toast("Kontak ini tidak bisa dibaca. Ketik nomornya saja.");
     }
 
     private synchronized void simpanBagikan(Intent i) {
@@ -180,6 +213,8 @@ public class MainActivity extends Activity {
         } else if (code == SPEECH && result == RESULT_OK && data != null) {
             ArrayList<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
             if (r != null && !r.isEmpty()) js("onFinFreeSpeech(" + JSONObject.quote(r.get(0)) + ")");
+        } else if (code == KONTAK) {
+            if (result == RESULT_OK && data != null && data.getData() != null) bacaKontak(data.getData());
         } else if (code == SAVE) {
             byte[] isi = saveData;
             saveData = null;
@@ -353,6 +388,62 @@ public class MainActivity extends Activity {
             } catch (JSONException e) {
                 return "";
             }
+        }
+
+        @JavascriptInterface
+        @SuppressWarnings("deprecation")
+        public void pickContact() {
+            runOnUiThread(() -> {
+                try { startActivityForResult(new Intent(Intent.ACTION_PICK, Phone.CONTENT_URI), KONTAK); } catch (ActivityNotFoundException e) { toast("HP ini tidak punya aplikasi kontak."); }
+            });
+        }
+
+        /** Hanya membuka papan telepon; pengguna yang menekan panggil. */
+        @JavascriptInterface
+        public void dial(String nomor) {
+            if (nomor.matches("\\+?\\d{8,15}")) open(new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", nomor, null)));
+        }
+
+        /** Membuka percakapan WhatsApp dengan pesan yang sudah terisi; pengguna yang menekan kirim. */
+        @JavascriptInterface
+        public void chat(String nomor, String pesan) {
+            if (!nomor.matches("\\d{8,15}")) return;
+            String isi = "?phone=" + nomor + "&text=" + Uri.encode(pesan);
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("whatsapp://send" + isi))); } catch (ActivityNotFoundException e) { toast("WhatsApp tidak ada di HP ini. Pilih aplikasi lain."); share(pesan); }
+            });
+        }
+
+        @JavascriptInterface
+        public void share(String pesan) {
+            open(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, pesan), "Bagikan pesan"));
+        }
+
+        @JavascriptInterface
+        public void setReminders(String json) {
+            try { Pengingat.simpan(MainActivity.this, json); } catch (JSONException e) { toast("Jadwal pengingat gagal disimpan."); }
+        }
+
+        @JavascriptInterface
+        public boolean remindersAllowed() {
+            return Pengingat.boleh(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void askReminders() {
+            // setelah dua kali ditolak Android tidak bertanya lagi, jadi halaman pengaturan tetap disediakan di openReminders
+            if (Build.VERSION.SDK_INT >= 33) runOnUiThread(() -> requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, IZIN));
+            else openReminders();
+        }
+
+        @JavascriptInterface
+        public void openReminders() {
+            open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        }
+
+        @JavascriptInterface
+        public void testReminder() {
+            Pengingat.kirim(MainActivity.this, "Contoh pengingat", "Beginilah pengingat jatuh tempo akan muncul.", "hutang");
         }
 
         private void open(Intent i) {
