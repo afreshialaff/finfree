@@ -5,6 +5,7 @@
         <item name="android:statusBarColor">@color/latar</item>
         <item name="android:navigationBarColor">@color/latar</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+        <item name="android:windowOptOutEdgeToEdgeEnforcement" tools:targetApi="35">true</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
     <color name="latar">#010A17</color>

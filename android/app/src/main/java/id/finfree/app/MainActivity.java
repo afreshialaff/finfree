@@ -212,6 +212,12 @@ public class MainActivity extends Activity {
 
     /** Dipanggil halaman web lewat window.FinFreeAndroid. */
     private class Bridge {
+        /** Benar hanya di finfree-notifikasi.apk. */
+        @JavascriptInterface
+        public boolean readsNotif() {
+            return getResources().getBoolean(R.bool.baca_notifikasi);
+        }
+
         @JavascriptInterface
         public boolean allowed() {
             String on = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");

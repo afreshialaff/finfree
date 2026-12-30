@@ -11,6 +11,13 @@ Memakai Firebase Realtime Database milik Anda sendiri. Isi dikunci di HP (AES-GC
 3. Salin alamat database, buka FinFree > Pengaturan > Catatan bersama > Buat dan sambungkan.
 4. Di HP kedua, tempelkan kode undangan di Gabung dengan kode.
 
+## Dua APK
+
+- `finfree.apk`: unduhan utama, tanpa akses notifikasi.
+- `finfree-notifikasi.apk`: bisa mencatat dari notifikasi bank. Play Protect memblokirnya bila dipasang dari browser, jadi pasang lewat kabel dengan `adb install -r finfree-notifikasi.apk`.
+
+Keduanya memakai ID dan tanda tangan yang sama, jadi bisa saling menimpa tanpa menghapus catatan.
+
 ## Pengembangan
 
 

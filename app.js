@@ -2,6 +2,7 @@
   'use strict';
   const { parseText, parseReceipt, parseNotif, FINANCE, guessCat, iso } = window.Parser;
   const BR = window.FinFreeAndroid || null; // jembatan, hanya ada di aplikasi Android
+  const NOTIF = !!BR && BR.readsNotif(); // hanya varian finfree-notifikasi.apk
   const $ = s => document.querySelector(s);
   const KEY = 'finfree.v1';
 
@@ -188,7 +189,7 @@
 
   /* Notifikasi (hanya aplikasi Android) */
   const inboxCard = () => S.inbox.length ? `<a class="card between alert" href="#/cek"><span class="tile">${i3('bell')}</span><span style="flex:1"><b>${S.inbox.length} transaksi perlu dicek</b><br><span class="small muted">Terbaca dari notifikasi</span></span>${ic('next')}</a>`
-    : BR && !Object.keys(S.apps).length ? `<a class="card between alert" href="#/notif"><span class="tile">${i3('bell')}</span><span style="flex:1"><b>Catat otomatis dari notifikasi</b><br><span class="small muted">Pilih bank dan e-wallet Anda</span></span>${ic('next')}</a>` : '';
+    : NOTIF && !Object.keys(S.apps).length ? `<a class="card between alert" href="#/notif"><span class="tile">${i3('bell')}</span><span style="flex:1"><b>Catat otomatis dari notifikasi</b><br><span class="small muted">Pilih bank dan e-wallet Anda</span></span>${ic('next')}</a>` : '';
   const fixed = x => { const d = { ...x, wallet: wal(x.wallet) ? x.wallet : S.wallets[0].id }; if (d.type === 'move' && (!wal(d.to) || d.to === d.wallet)) d.to = (S.wallets.find(w => w.id !== d.wallet) || {}).id; return d; };
   const twin = x => S.inbox.find(y => y.id !== x.id && y.amt === x.amt && Math.abs(y.at - x.at) < 6e5) || S.tx.find(t => t.amt === x.amt && t.date === x.date && Math.abs(mins(t.time) - mins(x.hm)) <= 10);
   const mins = t => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
@@ -218,11 +219,11 @@
         <p class="note small"><b>${esc(x.app)}</b>, ${dayName(x.date)} ${esc(x.hm)}<br>${esc(x.raw)}</p>
         ${t ? '<p class="small warn"><b>Mungkin dobel:</b> ada transaksi lain dengan nominal sama di waktu berdekatan.</p>' : ''}${x.sure ? '' : '<p class="small warn"><b>Belum pasti:</b> cek apakah ini uang masuk atau keluar.</p>'}
         <div class="row three"><button class="btn primary" data-act="take" data-id="${esc(x.id)}">Simpan</button><a class="btn" href="#/cek/${esc(x.id)}">Ubah</a><button class="btn" data-act="skip" data-id="${esc(x.id)}">Abaikan</button></div></section>`; }).join('')}`}
-      ${BR ? '<a class="btn wide" href="#/notif">Atur notifikasi</a>' : ''}</main>`;
+      ${NOTIF ? '<a class="btn wide" href="#/notif">Atur notifikasi</a>' : ''}</main>`;
   }
   let allApps = false;
   function notifPage() {
-    if (!BR) return home();
+    if (!NOTIF) return home();
     const on = BR.allowed(); let apps = []; try { apps = JSON.parse(BR.apps()); } catch (e) { /* daftar kosong ditangani di bawah */ }
     const shown = apps.filter(a => allApps || S.apps[a.pkg] || FINANCE.test(a.label)).sort((a, b) => a.label.localeCompare(b.label));
     return `<main>${top('Catat dari notifikasi', '#/profil')}
@@ -231,7 +232,7 @@
       <section class="card"><h2>${on ? '' : '2. '}Pilih bank dan e-wallet</h2><p class="muted small" style="margin:6px 0 8px">Notifikasi dari aplikasi yang tidak dipilih langsung dilewati.</p>
         ${shown.length ? `<ul>${shown.map(a => { const c = S.apps[a.pkg]; return `<li style="padding:6px 0"><label class="pick"><input type="checkbox" data-app="${esc(a.pkg)}" data-label="${esc(a.label)}" ${c ? 'checked' : ''}><span>${esc(a.label)}</span></label>${c ? `<div class="field" style="padding:0 0 8px 36px"><label for="aw-${esc(a.pkg)}">Catat ke dompet</label><select id="aw-${esc(a.pkg)}" data-appwallet="${esc(a.pkg)}">${S.wallets.map(w => `<option value="${w.id}" ${w.id === c.wallet ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select></div>` : ''}</li>`; }).join('')}</ul>` : '<p>Tidak ada aplikasi bank atau e-wallet yang dikenali di HP ini.</p>'}
         <button class="btn wide" style="margin-top:8px" data-act="allapps">${allApps ? 'Tampilkan bank dan e-wallet saja' : 'Tampilkan semua aplikasi'}</button></section>
-      <section class="card"><h2>Yang terjadi pada notifikasi Anda</h2><p class="muted small" style="margin-top:6px">Teksnya dibaca di HP ini dan aplikasi ini tidak punya izin internet. Pesan OTP dan kode verifikasi dilewati. Saldo baru berubah setelah Anda menekan Simpan.</p></section></main>`;
+      <section class="card"><h2>Yang terjadi pada notifikasi Anda</h2><p class="muted small" style="margin-top:6px">Teksnya dibaca di HP ini. Kalau Catatan bersama aktif, transaksi yang Anda simpan ikut dikirim dalam keadaan terkunci, tapi teks notifikasinya tidak. Pesan OTP dan kode verifikasi dilewati. Saldo baru berubah setelah Anda menekan Simpan.</p></section></main>`;
   }
   const toTx = x => { const d = fixed(x); return { ...stamp(), time: d.hm, type: d.type, amt: d.amt, disc: 0, cat: d.type === 'move' ? null : (d.type === 'in' ? IN : OUT)[d.cat] ? d.cat : 'lain', wallet: d.wallet, to: d.type === 'move' ? d.to : null, note: d.note, date: d.date }; };
   function takeInbox(list) {
@@ -441,9 +442,9 @@
       <button class="saklar" role="switch" aria-checked="${S.hide}" data-act="sembunyi">${i3('cash')}<span><b>Sembunyikan saldo</b><small>Nominal diganti titik di layar utama</small></span><i></i></button></section>
       <a class="card between" style="text-decoration:none;align-items:center" href="#/bersama"><span><b>Catatan bersama</b><br><span class="small muted">${S.sync ? 'Aktif di HP ini' : 'Satu catatan untuk dua HP'}</span></span>${ic('next')}</a>
       <section class="card stack"><div><h2>Cadangan data</h2><p class="small muted" style="margin-top:6px">${BR ? 'Catatan hanya ada di HP ini. Menghapus aplikasi ikut menghapusnya' : 'Catatan hanya ada di browser ini. Menghapus data browser ikut menghapusnya'}, jadi unduh cadangan secara berkala.</p></div><div class="row"><button class="btn primary" data-act="backup">Unduh cadangan</button><button class="btn" data-act="restore">Pulihkan</button></div></section>
-      ${BR ? '<a class="card between" style="text-decoration:none;align-items:center" href="#/notif"><span><b>Catat dari notifikasi</b><br><span class="small muted">Pilih bank dan e-wallet yang dibaca</span></span>' + ic('next') + '</a>' : ''}
-      ${BR && BR.version ? `<section class="card stack" style="gap:12px"><div><h2>Pembaruan</h2><p class="small muted" style="margin-top:6px">Versi terpasang: <b>${esc(BR.version())}</b>. Tombol ini membuka halaman unduhan di browser. Kalau nomor di sana lebih baru, unduh finfree.apk lalu ketuk Perbarui. Jangan hapus aplikasi ini, supaya catatan tetap ada.</p></div><button class="btn primary" data-act="update">Cek pembaruan</button></section>` : ''}
-      <section class="card stack"><h2>Privasi</h2><p class="small muted">${BR ? 'Internet hanya dipakai untuk Catatan bersama, dan hanya ke Firebase. Isinya dikunci di HP ini sebelum dikirim. Tanpa Catatan bersama, tidak ada data yang keluar. Struk dan notifikasi dibaca di HP ini, dan foto struk tidak disimpan. Fitur bicara memakai pengenal suara bawaan HP, yang bisa memakai internet sendiri.' : 'Struk dibaca di perangkat ini dan fotonya tidak disimpan. Mesin pembacanya diunduh dari internet saat pertama dipakai. Fitur bicara memakai layanan pengenal suara bawaan browser, yang bisa mengirim rekaman ke server pembuat browser.'}</p><button class="btn danger" data-act="wipe">Hapus semua data</button></section></main>`;
+      ${NOTIF ? '<a class="card between" style="text-decoration:none;align-items:center" href="#/notif"><span><b>Catat dari notifikasi</b><br><span class="small muted">Pilih bank dan e-wallet yang dibaca</span></span>' + ic('next') + '</a>' : ''}
+      ${BR && BR.version ? `<section class="card stack" style="gap:12px"><div><h2>Pembaruan</h2><p class="small muted" style="margin-top:6px">Versi terpasang: <b>${esc(BR.version())}</b>. Tombol ini membuka halaman unduhan di browser. Kalau nomor di sana lebih baru, unduh ${NOTIF ? 'finfree-notifikasi.apk' : 'finfree.apk'} lalu ketuk Perbarui. Jangan hapus aplikasi ini, supaya catatan tetap ada.</p></div><button class="btn primary" data-act="update">Cek pembaruan</button></section>` : ''}
+      <section class="card stack"><h2>Privasi</h2><p class="small muted">${BR ? 'Internet hanya dipakai untuk Catatan bersama, dan hanya ke Firebase. Isinya dikunci di HP ini sebelum dikirim. Tanpa Catatan bersama, tidak ada data yang keluar. ' + (NOTIF ? 'Struk dan notifikasi' : 'Struk') + ' dibaca di HP ini, dan foto struk tidak disimpan. Fitur bicara memakai pengenal suara bawaan HP, yang bisa memakai internet sendiri.' : 'Struk dibaca di perangkat ini dan fotonya tidak disimpan. Mesin pembacanya diunduh dari internet saat pertama dipakai. Fitur bicara memakai layanan pengenal suara bawaan browser, yang bisa mengirim rekaman ke server pembuat browser.'}</p><button class="btn danger" data-act="wipe">Hapus semua data</button></section></main>`;
   }
 
 

@@ -1,11 +1,11 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'id.finfree.app'
-    compileSdk 34
+    compileSdk 35
     defaultConfig {
         applicationId 'id.finfree.app'
         minSdk 26
-        targetSdk 34
+        targetSdk 35
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger())
         versionName "1.0.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
     }
@@ -14,6 +14,12 @@ android {
             def ks = System.getenv('KEYSTORE_FILE')
             if (ks) { storeFile file(ks); storeType 'PKCS12'; storePassword System.getenv('KEYSTORE_PASS'); keyAlias 'finfree'; keyPassword System.getenv('KEYSTORE_PASS') }
         }
+    }
+    // ringan: unduhan utama tanpa izin peka. notifikasi: tambah pembaca notifikasi bank, dipasang lewat kabel.
+    flavorDimensions = ['akses']
+    productFlavors {
+        ringan { dimension 'akses'; resValue 'bool', 'baca_notifikasi', 'false' }
+        notifikasi { dimension 'akses'; resValue 'bool', 'baca_notifikasi', 'true' }
     }
     buildTypes { release { minifyEnabled false; if (System.getenv('KEYSTORE_FILE')) signingConfig signingConfigs.rilis } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

@@ -30,12 +30,23 @@ jobs:
           KEYSTORE_FILE: ${{ runner.temp }}/finfree.p12
         run: |
           printf %s "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
-          gradle --no-daemon assembleRelease assembleDebug lintRelease
+          gradle --no-daemon assembleRelease assembleDebug lintRinganRelease lintNotifikasiRelease
           rm -f "$KEYSTORE_FILE"
           mkdir -p ../keluar
-          cp app/build/outputs/apk/release/app-release.apk ../keluar/finfree.apk
-          cp app/build/outputs/apk/debug/app-debug.apk ../keluar/uji.apk
-          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs ../keluar/finfree.apk
+          O=app/build/outputs/apk
+          cp $O/ringan/release/app-ringan-release.apk ../keluar/finfree.apk
+          cp $O/notifikasi/release/app-notifikasi-release.apk ../keluar/finfree-notifikasi.apk
+          cp $O/ringan/debug/app-ringan-debug.apk ../keluar/uji-ringan.apk
+          cp $O/notifikasi/debug/app-notifikasi-debug.apk ../keluar/uji.apk
+          T="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          for f in finfree finfree-notifikasi; do "$T/apksigner" verify --print-certs ../keluar/$f.apk; done
+          # Izin yang membuat Play Protect memblokir pemasangan dari browser tidak boleh ada di unduhan utama
+          "$T/aapt2" dump xmltree --file AndroidManifest.xml ../keluar/finfree.apk > ringan.txt
+          "$T/aapt2" dump xmltree --file AndroidManifest.xml ../keluar/finfree-notifikasi.apk > notif.txt
+          grep -q BIND_NOTIFICATION_LISTENER_SERVICE notif.txt
+          grep -q id.finfree.app ringan.txt
+          if grep -E 'NOTIFICATION_LISTENER|NotificationListener|_SMS|ACCESSIBILITY' ringan.txt; then echo "finfree.apk memuat izin pemicu blokir"; exit 1; fi
+          "$T/aapt2" dump badging ../keluar/finfree.apk | grep -E "^package|Sdk|uses-permission"
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: keluar }
   uji:
@@ -44,7 +55,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { api: [29, 34] }
+      matrix: { api: [29, 34, 35] }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -68,7 +79,7 @@ jobs:
           profile: pixel_5
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: node android/uji/uji.mjs keluar/uji.apk keluar/finfree.apk keluar/lama.apk
+          script: node android/uji/uji.mjs keluar/uji.apk keluar/finfree.apk keluar/lama.apk keluar/uji-ringan.apk keluar/finfree-notifikasi.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'layar-${{ matrix.api }}', path: hasil }
@@ -81,4 +92,4 @@ jobs:
         with: { name: apk, path: keluar }
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v1.0.${{ github.run_number }}" keluar/finfree.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "FinFree Android 1.0.${{ github.run_number }}" --notes "Unduh finfree.apk lalu buka di HP Android 8 atau lebih baru. Kalau FinFree sudah terpasang, pilih Perbarui dan jangan hapus aplikasi lama. Aplikasi ini tidak memiliki izin internet."
+        run: gh release create "v1.0.${{ github.run_number }}" keluar/finfree.apk keluar/finfree-notifikasi.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "FinFree Android 1.0.${{ github.run_number }}" --notes "Unduh finfree.apk lalu buka di HP Android 8 atau lebih baru. Kalau FinFree sudah terpasang, pilih Perbarui dan jangan hapus aplikasi lama. Internet hanya dipakai bila Catatan bersama diaktifkan. finfree-notifikasi.apk menambah catat otomatis dari notifikasi bank, tetapi diblokir Play Protect bila dibuka dari browser, jadi pasang lewat kabel USB."

@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import Sinkron from '../../sinkron.js';
 import { tiruan } from './firebase-tiruan.mjs';
-const [debugApk, releaseApk, lamaApk] = process.argv.slice(2), PKG = 'id.finfree.app';
+const [debugApk, releaseApk, lamaApk, ringanApk, notifApk] = process.argv.slice(2), PKG = 'id.finfree.app';
 const W = ms => new Promise(r => setTimeout(r, ms));
 const adb = (...a) => execFileSync('adb', a, { maxBuffer: 5e7 });
 const sh = c => adb('shell', c).toString().trim();
@@ -139,6 +139,18 @@ await tahan(async () => { start(); await W(500); await J(`location.hash='#/notif
 const rusak = () => sh('logcat -d -s AndroidRuntime:E').includes(`Process: ${PKG}`); // aplikasi lain di emulator boleh rusak sendiri
 cek('tidak ada kerusakan aplikasi', !rusak(), sh('logcat -d -s AndroidRuntime:E').slice(0, 1500));
 
+// Unduhan utama tidak punya akses notifikasi; dipasang di atas varian notifikasi, catatannya harus tetap ada
+adb('install', '-r', ringanApk); sh('logcat -c');
+await tahan(async () => {
+  start(); await connect(); await W(2000);
+  await J(PIN + `if(!q('#lock').hidden)await pin('2580');await W(400)`);
+  cek('versi ringan membuka catatan varian notifikasi', (await J(`return G().tx.length`)) >= 2);
+  cek('versi ringan tanpa menu notifikasi', await J(`let ada=FinFreeAndroid.readsNotif();for(const h of ['#/','#/profil','#/notif','#/cek']){location.hash=h;await W(600);ada=ada||!!q('[href="#/notif"],[data-act=access]')}return !ada`));
+  cek('versi ringan tidak menyatakan layanan notifikasi', !/NotifService|BIND_NOTIFICATION/.test(sh(`dumpsys package ${PKG}`)));
+  await J(`location.hash='#/';await W(700)`); shot('16-ringan');
+});
+cek('versi ringan tidak rusak', !rusak(), sh('logcat -d -s AndroidRuntime:E').slice(0, 1500));
+
 adb('uninstall', PKG); adb('install', releaseApk); sh('logcat -c'); start(); await W(7000);
 const pid = sh(`pidof ${PKG} || true`); shot('7-rilis');
 cek('versi rilis terpasang dan terbuka', pid && !rusak());
@@ -150,7 +162,6 @@ const ketuk = async teks => until(async () => {
   if (!m) return false; sh(`input tap ${(+m[1] + +m[3]) / 2 | 0} ${(+m[2] + +m[4]) / 2 | 0}`); return true;
 }, 40000);
 cek('versi lama bisa diisi', await ketuk('Buka catatan saya')); await W(1500);
-sh(`cmd notification allow_listener ${PKG}/${PKG}.NotifService`);
 adb('root'); await W(2500); adb('wait-for-device');
 await until(() => sh(`dumpsys package ${PKG}`).includes('versionCode='), 60000); // layanan paket kadang belum siap setelah adb root
 const catatan = () => sh(`cat /data/data/${PKG}/files/catatan.json`), kode = () => +sh(`dumpsys package ${PKG} | grep -m1 versionCode`).match(/versionCode=(\d+)/)[1];
@@ -158,7 +169,8 @@ const isi = await until(catatan), k1 = kode();
 adb('install', '-r', releaseApk); const k2 = kode();
 cek('versi baru terpasang di atas versi lama', k2 > k1, [k1, k2]);
 cek('catatan utuh setelah diperbarui', isi.includes('wallets') && catatan() === isi);
-cek('izin notifikasi tetap ada setelah diperbarui', sh('settings get secure enabled_notification_listeners').includes(PKG));
 sh('logcat -c'); start(); await W(6000); shot('10-diperbarui');
 cek('versi baru terbuka dengan catatan lama', !rusak() && JSON.parse(catatan()).wallets.length === JSON.parse(isi).wallets.length);
+adb('install', '-r', notifApk); sh('logcat -c'); start(); await W(5000);
+cek('varian notifikasi bisa menimpa versi ringan', !rusak() && JSON.parse(catatan()).wallets.length === JSON.parse(isi).wallets.length && sh(`dumpsys package ${PKG}`).includes('NotifService'));
 console.log(gagal ? `${gagal} GAGAL` : 'SEMUA LOLOS'); process.exit(gagal ? 1 : 0);
