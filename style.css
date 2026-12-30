@@ -304,12 +304,15 @@ body.locked #app, body.locked #toast, body.locked #party { visibility: hidden; }
 @supports not (inset: 0) {
   main { padding: 16px 18px 124px; }
   .hero, main > .band:first-child { margin: -16px -18px 0; padding: 16px 18px 0; } main > .band:first-child { padding-bottom: 20px; }
-  .hero .num.big { font-size: 2.4rem; } .dtotal .lead { font-size: 1.6rem; } .welcome .band h1 { font-size: 1.75rem; } .band > div { padding-right: 104px; } .band > nav.seg, .band > .top { padding-right: 0; }
+  .hero .num.big { font-size: 2.4rem; } .dtotal .lead { font-size: 1.6rem; } .welcome .band h1 { font-size: 1.75rem; } .band > div:not([class]):not([id]) { padding-right: 104px; }
   .top > * + *, .head > * + *, .between > * + *, .dayhead > * + *, .pick > * + *, .hi > * + * { margin-left: 12px; }
   .btn > * + *, .chip > * + *, .say > * + *, .amount > * + *, .chips > * + * { margin-left: 8px; } .days > * + * { margin-left: 5px; } .titik > * + * { margin-left: 14px; } .kal u > * + * { margin-left: 3px; }
   .row { margin: -5px; } .row > * { margin: 5px; } .warna label { margin: 1px; } .chips.wrap { margin: -4px; } .chips.wrap > *, .chips.wrap > * + * { margin: 4px; } .fprofil .row > * { flex: 0 1 auto; } .cats .garis, .cats .logo { display: flex; align-items: center; justify-content: center; }
   .quick > *, .cats button, .nuansa button, .hari button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; } .quick > * > * , .cats button > i, .nuansa button > i { margin-bottom: 7px; }
   .say button, .icbtn { display: inline-flex; align-items: center; justify-content: center; }
   .lhead, .saklar { display: flex; } .lhead > .lname, .saklar > span:not(.i3) { flex: 1; min-width: 0; margin: 0 12px; } .saklar > i { flex: none; } .ltile { flex: none; }
-  #dlg { width: calc(100% - 24px); max-width: 440px; } #lock .cat { width: 150px; }
+  button.tx { display: flex; } button.tx > * { flex: none; } button.tx > .tile { display: flex; align-items: center; justify-content: center; } button.tx > .tile + span { flex: 1; min-width: 0; margin: 0 12px; }
+  .hi > .i3, .btn > .ic:first-child { margin-right: 8px; }
+  #dlg { width: calc(100% - 24px); max-width: 440px; } @media (max-width: 699px) { #dlg { width: 100%; max-width: none; } }
+  #lock .cat { width: 150px; }
 }

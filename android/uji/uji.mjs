@@ -90,6 +90,10 @@ cek('saldo disembunyikan dari beranda', await J(`q('.mata').click();await W(200)
 cek('suara kucing dan bunyi transaksi bisa diputar', await J(`const r=await fetch('suara/mungil.mp3'),b=await r.arrayBuffer(),c=new (window.AudioContext||webkitAudioContext)();const d=await c.decodeAudioData(b);c.close();q('.pet').click();return d.duration>.2`));
 await J(`location.hash='#/kategori';await W(500);q('[data-act=kat][data-t=out]:not([data-k])').click();await W(300);q('#d-n').value='Hewan';q('input[value="g:cat"]').click();q('#dlg form .primary').click();await W(500)`);
 cek('kategori sendiri tersimpan', await J(`return G().kat.length===1&&/Hewan/.test(q('main').textContent)&&!!q('main .garis svg')`)); shot('18-kategori');
+// Mesin lama (Android 10) tidak mengenal sebagian tata letak baru, jadi letaknya diukur
+cek('baris kategori sejajar', await J(`const b=q('main button.tx'),k=b.querySelector('.tile').getBoundingClientRect(),n=b.querySelector('b').getBoundingClientRect(),p=b.lastElementChild.getBoundingClientRect(),r=b.getBoundingClientRect();return n.left>=k.right+6&&n.top<k.bottom&&p.left>n.left+60&&r.right-p.right<8&&r.height<90`));
+cek('dialog selebar layar', await J(`q('main button.tx').click();await W(400);const r=q('#dlg').getBoundingClientRect();q('#dlg [data-x]').click();await W(300);return r.left<1&&innerWidth-r.right<1`));
+cek('kolom tulis memenuhi lebar', await J(`location.hash='#/catat';await W(600);const a=q('.say').getBoundingClientRect(),m=q('#mic').getBoundingClientRect();return a.right-m.right<12&&q('.catatan input').getBoundingClientRect().width>150`)); shot('21-catat');
 await tahan(async () => {
   await J(`location.hash='#/laporan';await W(700);q('[data-act=laporan][data-v=pdf]').click()`); await W(4000);
   const depan = sh('dumpsys activity activities | grep -m3 -i resumed'); shot('19-laporan');
