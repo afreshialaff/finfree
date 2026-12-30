@@ -54,7 +54,7 @@
   function mulai() { if (!jalan) jalan = requestAnimationFrame(putaran); }
   document.addEventListener('visibilitychange', mulai); window.addEventListener('scroll', mulai, { passive: true }); diam.addEventListener ? diam.addEventListener('change', mulai) : 0;
   new MutationObserver(mulai).observe(document.documentElement, { childList: true, subtree: true });
-  window.Kucing = { JENIS, KLIP, beban: () => berat, bergerak: () => bisa && !diam.matches,
+  window.Kucing = { JENIS, KLIP, beban: () => berat, keadaan: () => ({ bisa, diam: diam.matches, video: Object.keys(video).map(k => { const x = video[k], v = x.v; return [k, !!x.gagal, v && v.readyState, v && v.networkState, v && v.error && v.error.code + ' ' + v.error.message, v && v.currentTime, v && v.paused].join('|'); }) }), bergerak: () => bisa && !diam.matches,
     pakai(j) { if (!JENIS[j] || j === jenis) return; jenis = j; document.querySelectorAll('canvas.cat').forEach(c => { c.kunci = c.asal = ''; c.lebur = undefined; c.isi = c.isi === 2 ? 1 : 0; }); mulai(); },
     /** Diketuk: langsung main koin dan mengeong, lalu kembali ke gerak semula. */
     sapa(c) { if (bisa && !diam.matches && c.kunci) { ganti(c, 'main', .3); mulai(); } } };

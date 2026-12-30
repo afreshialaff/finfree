@@ -987,12 +987,12 @@
       say('Menyiapkan pembaca struk...', 8); await loadTess();
       worker = await window.Tesseract.createWorker('ind', 1, { ...OCR, logger: m => { if (m.status === 'recognizing text') say(ke > 1 ? 'Tulisannya sulit, mencoba cara lain...' : 'Membaca struk baris demi baris...', 10 + m.progress * 88); } });
       let r = null, nilai = -1, teks = '';
-      for (const [psm, balik] of [['6', 0], ['4', 0], ['6', 180]]) {
+      for (const [psm, balik] of [['6', 0], ['4', 0], ['6', 180], ['6', 90], ['6', 270]]) {
         ke++; if (balik) { await napas(); kertas = Struk.siapkan(foto, balik); }
         await worker.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: '1', user_defined_dpi: '300' });
         const { data } = await worker.recognize(kertas); if (!alive()) return;
         const x = parseReceipt(data.text), n = nilaiBaca(x, data.confidence); if (n > nilai) { r = x; nilai = n; teks = data.text; }
-        if (nilai >= 6.4 || (balik === 0 && psm === '4' && nilai > 3)) break;
+        if (nilai >= 6.4 || (ke > 1 && nilai > 3)) break;
       }
       const d = complete({ ...r, wallet: dompetStruk(r.bayar), biaya: r.cocok || r.isi.length ? r.biaya : 0 }); if (!r.amt && !r.isi.length) delete d.isi;
       F.items = [d]; job.busy = false; job.teks = teks.trim(); job.toko = r.toko && adaMerek(r.toko) ? r.toko : ''; job.nama = r.toko ? r.note : '';

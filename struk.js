@@ -64,18 +64,29 @@
     for (let a = sudut - .75; a <= sudut + .75; a += .25) { const v = nilai(a); if (v > maks) { maks = v; sudut = a; } }
     return sudut;
   }
-  // tulisan rebah: jumlah tinta per kolom jauh lebih tajam daripada per baris
+  /* Tulisan rebah: huruf dalam satu baris selalu lebih rapat daripada jarak antarbaris, jadi arah tetangga terdekat
+     tiap huruf menunjukkan arah baris. Cara ini tahan terhadap foto miring dan huruf struk yang lebarnya seragam. */
   function rebah(c) {
-    const s = ratakan(kecil(c, 700), true), w = s.width, h = s.height, g = abu(s), B = new Float64Array(h), K = new Float64Array(w); let t = 0;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (g[y * w + x] < 110) { B[y]++; K[x]++; t++; }
-    if (t < 200) return false; const tajam = a => { let v = 0; for (let i = 1; i < a.length; i++) v += (a[i] - a[i - 1]) ** 2; return v / a.length; };
-    return tajam(K) / h > tajam(B) / w * 1.6;
+    const s = ratakan(kecil(c, 900), true), w = s.width, h = s.height, g = abu(s), sudah = new Uint8Array(w * h), tumpuk = new Int32Array(w * h), H = [];
+    for (let i = 0; i < w * h && H.length < 3000; i++) {
+      if (sudah[i] || g[i] >= 120) continue; let n = 0, luas = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; tumpuk[n++] = i; sudah[i] = 1;
+      while (n) {
+        const q = tumpuk[--n], x = q % w, y = (q - x) / w; luas++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (let dy = -1; dy < 2; dy++) for (let dx = -1; dx < 2; dx++) { const X = x + dx, Y = y + dy, k = Y * w + X; if (X >= 0 && Y >= 0 && X < w && Y < h && !sudah[k] && g[k] < 120) { sudah[k] = 1; tumpuk[n++] = k; } }
+      }
+      const l = x1 - x0 + 1, t = y1 - y0 + 1; if (luas > 5 && Math.max(l, t) > 4) H.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, l, t, p: Math.max(l, t) });
+    }
+    if (H.length < 20) return false; const ukur = H.map(k => k.p).sort((x, y) => x - y), m = ukur[ukur.length >> 1]; let datar = 0, tegak = 0;
+    const huruf = H.filter(k => k.p > m * .55 && k.p < m * 2.2), panjang = H.filter(k => k.p >= m * 2.2 && k.p < Math.max(w, h) * .6 && Math.min(k.l, k.t) > m * .3);
+    for (const k of panjang) { if (k.l > k.t * 2) datar += Math.min(8, k.l / m); else if (k.t > k.l * 2) tegak += Math.min(8, k.t / m); } // huruf yang menyatu jadi satu kata
+    for (const k of huruf) { let d = m * 2.5, dx = 0, dy = 0; for (const o of huruf) { if (o === k) continue; const X = Math.abs(o.x - k.x), Y = Math.abs(o.y - k.y), r = Math.hypot(X, Y); if (r < d) { d = r; dx = X; dy = Y; } } if (dx > dy * 1.5) datar++; else if (dy > dx * 1.5) tegak++; }
+    return tegak > datar * 1.2;
   }
   function putar(c, der) {
     if (!der) return c; const r = der * Math.PI / 180, s = Math.abs(Math.sin(r)), k = Math.abs(Math.cos(r)), o = kanvas(c.width * k + c.height * s, c.width * s + c.height * k), x = o.getContext('2d');
     x.fillStyle = '#fff'; x.fillRect(0, 0, o.width, o.height); x.translate(o.width / 2, o.height / 2); x.rotate(r); x.drawImage(c, -c.width / 2, -c.height / 2); return o;
   }
-  /** Foto menjadi gambar hitam-putih lembut yang siap dibaca. balik: 180 bila percobaan pertama terbalik. */
+  /** Foto menjadi gambar hitam-putih lembut yang siap dibaca. balik: putaran tambahan (90, 180, 270) untuk percobaan berikutnya. */
   function siapkan(sumber, balik) {
     const asal = kecil(sumber, 4200), k = kertas(asal); let c = asal;
     if (k) { c = kanvas(k.w, k.h); c.getContext('2d').drawImage(asal, k.x, k.y, k.w, k.h, 0, 0, c.width, c.height); }
@@ -86,5 +97,5 @@
     const o = kanvas(c.width * z, c.height * z), x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, o.width, o.height);
     return ratakan(o, true);
   }
-  window.Struk = { siapkan, kertas, miring };
+  window.Struk = { siapkan, kertas, miring, rebah };
 })();
