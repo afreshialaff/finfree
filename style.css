@@ -84,7 +84,7 @@ nav.tabs :focus-visible { outline-color: var(--on-utama); outline-offset: -3px; 
 .kipas { display: block; width: 100%; text-decoration: none; text-align: left; position: relative; z-index: 1; border-radius: 22px; }
 .kipas .kb { margin: 0 calc(var(--n) * 10px); } .kipas .kb + .kb { margin-top: -26px; } .kipas .kb:last-child { min-height: 138px; }
 /* Kartu: warna merek, corak tipis, tepi atas berkilau */
-.kb { display: flex; flex-direction: column; width: 100%; min-height: 78px; padding: 12px 14px 12px 18px; border-radius: 22px; color: #fff; text-align: left; background: var(--corak, none), linear-gradient(160deg, var(--a), var(--b)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .34), inset 0 0 0 1px rgb(255 255 255 / .1), 0 -4px 14px rgb(5 8 2 / .24); }
+.kb { display: flex; flex-direction: column; align-items: stretch; width: 100%; min-height: 78px; padding: 12px 14px 12px 18px; border-radius: 22px; color: #fff; text-align: left; background: var(--corak, none), linear-gradient(160deg, var(--a), var(--b)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .34), inset 0 0 0 1px rgb(255 255 255 / .1), 0 -4px 14px rgb(5 8 2 / .24); }
 .kipas .kb { width: auto; } .kb.gelap { color: #17150F; }
 .kb[data-pola="lengkung"] { --corak: repeating-radial-gradient(circle at 104% 118%, transparent 0 21px, rgb(255 255 255 / .09) 21px 22px); }
 .kb[data-pola="ombak"] { --corak: radial-gradient(ellipse 90% 80% at 92% 118%, rgb(0 0 0 / .16) 0 60%, transparent 60.5%), radial-gradient(ellipse 80% 90% at 10% 128%, rgb(0 0 0 / .12) 0 58%, transparent 58.5%); }
@@ -270,7 +270,7 @@ body.locked #app, body.locked #toast, body.locked #party { visibility: hidden; }
    Hanya aktif di mesin lama; mesin baru melewati seluruh blok ini. */
 @supports not (inset: 0) {
   main { padding: 16px 18px 124px; }
-  .hero, main > .band:first-child { margin: -16px -18px 0; padding-top: 16px; }
+  .hero, main > .band:first-child { margin: -16px -18px 0; padding: 16px 18px 0; } main > .band:first-child { padding-bottom: 20px; }
   .hero .num.big { font-size: 2.4rem; } .dtotal .lead { font-size: 1.6rem; } .welcome .band h1 { font-size: 1.75rem; } .band > div { padding-right: 104px; } .band > nav.seg, .band > .top { padding-right: 0; }
   .top > * + *, .head > * + *, .between > * + *, .dayhead > * + *, .pick > * + *, .hi > * + * { margin-left: 12px; }
   .btn > * + *, .chip > * + *, .say > * + *, .amount > * + *, .chips > * + * { margin-left: 8px; } .days > * + * { margin-left: 5px; } .titik > * + * { margin-left: 14px; } .kal u > * + * { margin-left: 3px; }

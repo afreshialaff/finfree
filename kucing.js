@@ -1,56 +1,59 @@
-/* Maskot: foto kucing (kucing.webp) yang dilengkungkan di GPU supaya bernapas, berkedip, mengibas ekor, dan melirik jari.
-   Pakai: <canvas class="cat" data-mood="senang|bangga|ngantuk|cemas">. Satu kanvas WebGL dipakai bersama semua maskot di layar. */
+/* Maskot: foto kucing (kucing.webp) yang digerakkan per bagian supaya bernapas, berkedip, mengibas ekor, dan melirik jari.
+   Pakai: <canvas class="cat" data-mood="senang|bangga|ngantuk|cemas">. Tanpa WebGL, jadi berjalan di semua HP. */
 (function () {
   'use strict';
-  const N = 480, foto = new Image(), diam = matchMedia('(prefers-reduced-motion: reduce)');
-  // Semua titik dalam piksel foto 640 x 640. Shader bekerja mundur: dari titik layar ke titik foto.
-  const FS = `precision highp float; varying vec2 v; uniform sampler2D f;
-  uniform float napas, tutup, ekor, miring, hop, tekan; uniform vec2 geser, kuping, lirik;
-  vec2 putar(vec2 p, vec2 c, float a) { float s = sin(a), k = cos(a); p -= c; return c + vec2(k * p.x + s * p.y, -s * p.x + k * p.y); }
-  vec4 ambil(vec2 p) { vec2 u = p / 640.; if (u.x < 0. || u.y < 0. || u.x > 1. || u.y > 1.) return vec4(0.); return texture2D(f, u); }
-  vec4 mata(vec4 c, vec2 q, vec2 m) {
-    vec2 e = (q - m) / vec2(28., 26.); float d = length(e); if (d > 1.) return c;
-    if (d < .74) c = ambil(q - lirik * (1. - d * d * 1.8)); // bola mata melirik
-    float garis = .08 + .36 * (1. - e.x * e.x), atas = mix(-1.15, garis, tutup), bawah = mix(1.15, garis, tutup), tepi = smoothstep(1., .86, d);
-    vec4 b = c;
-    if (e.y < atas) b = ambil(vec2(q.x, m.y - 27. - (atas - e.y) * 15.));
-    else if (e.y > bawah) b = ambil(vec2(q.x, m.y + 27. + (e.y - bawah) * 13.));
-    float bayang = smoothstep(.34, 0., abs(e.y - atas)) * step(e.y, atas) * .16 * smoothstep(.02, .3, tutup);
-    b.rgb *= 1. - bayang;
-    float g = smoothstep(.13, .03, abs(e.y - atas)) * smoothstep(.95, .7, abs(e.x)) * smoothstep(.05, .5, tutup);
-    b.rgb = mix(b.rgb, vec3(.24, .17, .17), g * .85);
-    return mix(c, b, tepi);
+  const Z = .75, N = 640 * Z, foto = new Image(), diam = matchMedia('(prefers-reduced-motion: reduce)');
+  // Semua titik ditulis dalam piksel foto 640 x 640. Foto dipecah sekali jadi lapisan bertepi halus yang saling menindih,
+  // lalu tiap gambar cukup memutar dan menggeser lapisan itu. Hanya mata yang dihitung per piksel, dan hanya saat berubah.
+  let L = null, siap = false, jari = [0, 0], lihat = [0, 0], jalan = 0;
+  const halus = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  const kanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  // gradasi dari utuh (titik 0) ke hilang (titik 1), dipakai untuk memudarkan tepi lapisan
+  function pudar(g, [x0, y0, x1, y1]) { const w = g.createLinearGradient(x0, y0, x1, y1); w.addColorStop(0, '#000'); w.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = w; g.fillRect(0, 0, 640, 640); }
+  const topeng = (...tepi) => { const c = kanvas(N, N), g = c.getContext('2d'); g.scale(Z, Z); tepi.forEach((t, i) => { g.globalCompositeOperation = i ? 'destination-in' : 'source-over'; pudar(g, t); }); return c; };
+  function lapis(tampil, buang) {
+    const c = kanvas(N, N), g = c.getContext('2d'); g.drawImage(foto, 0, 0, N, N);
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(topeng(...tampil), 0, 0); g.globalCompositeOperation = 'destination-out'; (buang || []).forEach(t => g.drawImage(topeng(...t), 0, 0)); return c;
   }
-  void main() {
-    vec2 p = vec2(v.x, 1. - v.y) * 640.;
-    p.y += hop; p.y = 630. + (p.y - 630.) * (1. + tekan); p.x = 372. + (p.x - 372.) * (1. - tekan * .7);
-    float dada = exp(-pow((p.y - 430.) / 120., 2.)) * smoothstep(210., 60., abs(p.x - 372.));
-    p.x = 372. + (p.x - 372.) * (1. - napas * .016 * dada);
-    p.y += napas * 3.2 * (1. - smoothstep(280., 590., p.y));
-    float wk = 1. - smoothstep(250., 350., p.y);
-    p = mix(p, putar(p, vec2(375., 300.), miring), wk) - geser * wk;
-    float t = smoothstep(150., 50., p.y);
-    p = mix(p, putar(p, vec2(290., 128.), kuping.x), t * step(p.x, 375.) * smoothstep(375., 330., p.x));
-    p = mix(p, putar(p, vec2(478., 128.), kuping.y), t * step(375., p.x) * smoothstep(375., 430., p.x));
-    float we = smoothstep(238., 120., p.x) * smoothstep(420., 470., p.y);
-    p = putar(p, vec2(236., 580.), ekor * we);
-    vec4 c = ambil(p); c = mata(c, p, vec2(329., 175.)); c = mata(c, p, vec2(423., 178.));
-    gl_FragColor = c;
-  }`;
-  const VS = 'attribute vec2 a; varying vec2 v; void main() { v = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }';
-  let gl = null, U = {}, layar = null, siap = false, jari = [0, 0], lihat = [0, 0], jalan = 0;
+  const MATA = [[329, 175], [423, 178]], RX = 30, RY = 28; let F, FW, FH;
   function pasang() {
-    layar = document.createElement('canvas'); layar.width = layar.height = N;
-    gl = layar.getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false }); if (!gl) return;
-    const P = gl.createProgram();
-    for (const [j, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const o = gl.createShader(j); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(o)); gl = null; return; } gl.attachShader(P, o); }
-    gl.linkProgram(P); gl.useProgram(P);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(P, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(P, 'a'), 2, gl.FLOAT, false, 0, 0);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]].forEach(([k, x]) => gl.texParameteri(gl.TEXTURE_2D, k, x));
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, foto);
-    'napas tutup ekor miring hop tekan geser kuping lirik'.split(' ').forEach(k => { U[k] = gl.getUniformLocation(P, k); });
-    layar.addEventListener('webglcontextlost', e => { e.preventDefault(); gl = null; }); layar.addEventListener('webglcontextrestored', () => pasang());
+    const g = kanvas(200, 160).getContext('2d'); g.drawImage(foto, 280, 100, 200, 160, 0, 0, 200, 160); // sekitar mata, ukuran asli
+    F = g.getImageData(0, 0, 200, 160).data; FW = 200; FH = 160;
+    L = {
+      ekor: lapis([[238, 0, 264, 0], [0, 455, 0, 420]], [[[222, 0, 198, 0], [0, 485, 0, 512]]]), badan: lapis([[0, 312, 0, 272]], [[[172, 0, 206, 0], [0, 455, 0, 435]]]),
+      kepala: lapis([[0, 312, 0, 366]], [[[318, 0, 340, 0], [0, 84, 0, 112]], [[434, 0, 412, 0], [0, 84, 0, 112]]]),
+      kiri: lapis([[0, 128, 0, 160], [340, 0, 366, 0]]), kanan: lapis([[0, 128, 0, 160], [412, 0, 386, 0]]),
+      mata: MATA.map(() => { const c = kanvas(RX * 2, RY * 2), p = c.getContext('2d'); return { c, p, d: p.createImageData(RX * 2, RY * 2), k: '' }; }) };
+  }
+  const C = [0, 0, 0], E2 = [0, 0, 0];
+  function ambil(x, y, c) { // foto di sekitar mata tidak tembus pandang, jadi alfa diabaikan
+    x = Math.max(0, Math.min(FW - 1.01, x - 280.5)); y = Math.max(0, Math.min(FH - 1.01, y - 100.5)); const u = x | 0, v = y | 0, a = x - u, b = y - v, p = (v * FW + u) * 4, q = p + FW * 4;
+    for (let k = 0; k < 3; k++) c[k] = (F[p + k] * (1 - a) + F[p + 4 + k] * a) * (1 - b) + (F[q + k] * (1 - a) + F[q + 4 + k] * a) * b;
+  }
+  function mata(n, T, lx, ly) {
+    const m = L.mata[n], kunci = T.toFixed(2) + lx.toFixed(1) + ly.toFixed(1); if (m.k === kunci) return m.c; m.k = kunci;
+    const [mx, my] = MATA[n], D = m.d.data;
+    for (let v = 0, t = 0; v < RY * 2; v++) for (let u = 0; u < RX * 2; u++, t += 4) {
+      const x = mx - RX + u + .5, y = my - RY + v + .5, ex = (x - mx) / 28, ey = (y - my) / 26, d = Math.sqrt(ex * ex + ey * ey); if (d > 1) { D[t + 3] = 0; continue; }
+      const g = d < .74 ? 1 - d * d * 1.8 : 0; ambil(x - lx * g, y - ly * g, C);
+      const garis = .08 + .36 * (1 - ex * ex), atas = -1.15 + (garis + 1.15) * T, bawah = 1.15 + (garis - 1.15) * T, l = Math.abs(ey - atas);
+      if (ey < atas) ambil(x, my - 27 - (atas - ey) * 15, E2); else if (ey > bawah) ambil(x, my + 27 + (ey - bawah) * 13, E2); else { E2[0] = C[0]; E2[1] = C[1]; E2[2] = C[2]; }
+      const bayang = ey <= atas ? 1 - halus(.34, 0, l) * .16 * halus(.02, .3, T) : 1, h = halus(.13, .03, l) * halus(.95, .7, Math.abs(ex)) * halus(.05, .5, T) * .85;
+      for (let k = 0; k < 3; k++) { const w = E2[k] * bayang; D[t + k] = w + ((k ? 43 : 61) - w) * h; } D[t + 3] = 255 * halus(1, .86, d);
+    }
+    m.p.putImageData(m.d, 0, 0); return m.c;
+  }
+  function lukis(g, w, p) {
+    const z = w / 640, tx = 1 + p.tekan * .7, ty = 1 - p.tekan;
+    g.setTransform(tx * z, 0, 0, ty * z, 372 * (1 - tx) * z, (630 * (1 - ty) - p.hop) * z);
+    const putar = (c, x, y, a, dx, dy, isi) => { g.save(); g.translate(x + dx, y + dy); g.rotate(a); g.translate(-x, -y); if (c) g.drawImage(c, 0, 0, 640, 640); if (isi) isi(); g.restore(); };
+    const naik = -p.napas * 3.2;
+    putar(L.ekor, 236, 580, p.ekor, 0, 0);
+    g.save(); g.translate(372, 630); g.scale(1 + p.napas * .009, 1 + p.napas * .0096); g.translate(-372, -630); g.drawImage(L.badan, 0, 0, 640, 640); g.restore();
+    putar(null, 375, 300, p.miring, p.geser[0], p.geser[1] + naik, () => {
+      putar(L.kiri, 290, 128, p.kuping[0], 0, 0); putar(L.kanan, 478, 128, p.kuping[1], 0, 0); g.drawImage(L.kepala, 0, 0, 640, 640);
+      MATA.forEach(([x, y], n) => g.drawImage(mata(n, p.tutup, p.lirik[0], p.lirik[1]), x - RX, y - RY));
+    });
   }
   // denyut: 0 di luar, naik turun sekali selama "lama" detik, berulang tiap "tiap" detik
   const denyut = (t, tiap, lama, geser) => { const x = (t + geser) % tiap; return x < lama ? Math.sin(x / lama * Math.PI) : 0; };
@@ -64,30 +67,25 @@
     if (hop >= 0 && hop < 1) { const h = S(Math.min(1, hop * 1.35) * Math.PI); p.hop = Math.max(0, h) * 46; p.tekan = hop < .74 ? -Math.max(0, h) * .05 : S((hop - .74) / .26 * Math.PI) * .07; }
     return p;
   }
-  function gambar(mood, t, hop) {
-    if (!gl) return foto;
-    const p = pose(mood, t, hop); gl.viewport(0, 0, N, N);
-    Object.keys(U).forEach(k => Array.isArray(p[k]) ? gl.uniform2f(U[k], p[k][0], p[k][1]) : gl.uniform1f(U[k], p[k]));
-    gl.drawArrays(gl.TRIANGLES, 0, 3); return layar;
-  }
-  let akhir = 0;
+  let akhir = 0, jeda = 32, berat = 0;
   function putaran(ms) {
     jalan = 0; const semua = [...document.querySelectorAll('canvas.cat')]; if (!semua.length || document.hidden || !siap) return;
     if (!diam.matches) jalan = requestAnimationFrame(putaran);
-    if (!diam.matches && ms - akhir < 30 && semua.every(c => c.isi)) return; akhir = ms; // sekitar 30 gambar per detik cukup dan hemat baterai
+    if (!diam.matches && ms - akhir < jeda && semua.every(c => c.isi)) return; akhir = ms; // sekitar 30 gambar per detik cukup dan hemat baterai
     lihat = lihat.map((x, i) => x + (jari[i] - x) * .14);
     for (const c of semua) {
       const r = c.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) continue;
-      const w = Math.min(N, Math.round(r.width * Math.min(2, devicePixelRatio || 1))); if (c.width !== w) c.width = c.height = w;
+      const w = Math.min(480, Math.round(r.width * Math.min(2, devicePixelRatio || 1))); if (c.width !== w) c.width = c.height = w;
       const g = c.getContext('2d'), hop = c.hop ? (ms - c.hop) / 650 : -1; if (hop > 1) c.hop = 0;
-      g.clearRect(0, 0, w, w); g.drawImage(gambar(c.dataset.mood, diam.matches ? 1 : ms / 1000, hop), 0, 0, w, w); c.isi = 1;
+      const mulaiGambar = performance.now(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, w); if (L) lukis(g, w, pose(c.dataset.mood, diam.matches ? 1 : ms / 1000, hop)); else g.drawImage(foto, 0, 0, w, w); c.isi = 1;
+      berat = berat * .9 + (performance.now() - mulaiGambar) * .1; jeda = berat > 24 ? 110 : berat > 10 ? 62 : 32; // HP lambat: gerak lebih jarang supaya layar tetap ringan
     }
   }
   const mulai = () => { if (!jalan) jalan = requestAnimationFrame(putaran); };
-  foto.onload = () => { try { pasang(); } catch (e) { gl = null; } siap = true; mulai(); }; foto.src = 'kucing.webp';
+  foto.onload = () => { try { pasang(); } catch (e) { L = null; } siap = true; mulai(); }; foto.src = 'kucing.webp';
   document.addEventListener('visibilitychange', mulai);
   document.addEventListener('pointermove', e => { jari = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; }, { passive: true });
   document.addEventListener('pointerdown', e => { jari = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; }, { passive: true });
   new MutationObserver(mulai).observe(document.documentElement, { childList: true, subtree: true });
-  window.Kucing = { lompat(c) { c.hop = performance.now(); mulai(); }, pose };
+  window.Kucing = { beban: () => berat, lompat(c) { c.hop = performance.now(); mulai(); }, pose };
 })();

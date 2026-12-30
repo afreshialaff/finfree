@@ -56,6 +56,7 @@ shot('1-sambutan');
 await J(`q('#w-name').value='Uji';q('#w-bank').value='1000000';q('#w-cash').value='100000';q('#start .primary').click();await W(600)`);
 cek('beranda terbuka', await J(`return !!q('.hero')`));
 cek('maskot tergambar dan bergerak', await J(`const c=q('.hero canvas.cat'),p=()=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0,h=0;for(let i=3;i<d.length;i+=4){if(d[i]>200)n++;h=(h*31+d[i-1])|0}return[n/(d.length/4),h]};await W(1500);const a=p();await W(900);const b=p();return a[0]>.15&&a[1]!==b[1]`)); shot('1b-beranda-baru');
+cek('kartu beranda berjarak dari tepi layar', await J(`const k=q('.kipas .kb:last-child').getBoundingClientRect();return k.left>=16&&innerWidth-k.right>=16`));
 cek('alamat selain Firebase ditolak', await J(`const f=u=>fetch(u,{mode:'cors'}).then(r=>r.status,()=>0);const a=await Promise.all(['https://example.com/','https://contoh.firebaseio.com/lain.json','https://firebaseio.com.example.com/r/'+'a'.repeat(64)+'.json'].map(f));return a.every(s=>s===0||s===404)`));
 cek('daftar aplikasi HP terbaca', (await J(`return JSON.parse(FinFreeAndroid.apps()).length`)) > 2);
 cek('izin notifikasi awalnya mati', (await J(`return FinFreeAndroid.allowed()`)) === false);
@@ -84,6 +85,7 @@ await J(`location.hash='#/tagihan';await W(500);q('main [data-act=bill]').click(
 cek('tagihan tersimpan dengan hitung mundur', await J(`const b=G().bills;return b.length===1&&b[0].amt===450000&&!!q('.lembar .pill').textContent`)); shot('11-tagihan');
 await J(`const g=G();g.wallets[0].name='BCA';g.wallets[1].name='GoPay';FinFreeAndroid.saveState(JSON.stringify(g));location.hash='#/dompet';location.reload()`).catch(() => {}); await W(2500);
 cek('logo bank tampil di kartu', await J(`const a=[...document.querySelectorAll('.tumpuk .lk img')];return a.length===2&&a.every(i=>i.naturalWidth>0)`)); shot('12-kartu');
+cek('saldo menempel di sisi kanan kartu', await J(`const b=q('.tumpuk .kb');return b.getBoundingClientRect().right-b.querySelector('.saldo').getBoundingClientRect().right<24`));
 await J(`location.hash='#/profil';await W(500);q('[data-act=nuansa][data-v=hutan]').click();await W(4500)`); shot('13-pengaturan');
 const PIN = `const pin=async s=>{for(const c of s){q('[data-pin="'+c+'"]').click();await W(250)}await W(400)};`;
 await J(PIN + `q('[data-act=pin]').click();await W(300);await pin('2580');await pin('2580')`);
