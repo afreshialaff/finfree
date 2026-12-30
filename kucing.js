@@ -1,7 +1,7 @@
 /* Maskot: video kucing berlatar tembus pandang (kucing/<jenis>-<klip>.webm), digambar ke kanvas supaya pergantian gerak melebur halus.
    Pakai: <canvas class="cat" data-mood="senang|bangga|ngantuk|cemas|koin|..." data-ganti="1">. data-ganti membuatnya berganti gerak sendiri.
    Tiap klip mulai dan berakhir di pose yang sama, jadi sambungannya tidak terlihat. Foto diam dipakai selama video dimuat,
-   bila gerak dikurangi di setelan HP, atau bila peramban tidak mendukung video tembus pandang. */
+   bila gerak dikurangi di setelan HP, atau (dengan gerak napas halus) bila peramban tidak mendukung video tembus pandang. */
 (function () {
   'use strict';
   const JENIS = { putih: 'Putih', oranye: 'Oranye', abu: 'Abu-abu', belang: 'Belang tiga' };
@@ -29,7 +29,7 @@
   }
   function putaran(ms) {
     jalan = 0; const semua = [...document.querySelectorAll('canvas.cat')]; if (!semua.length || document.hidden) { Object.values(video).forEach(x => x.v && x.v.pause()); return; }
-    const gerak = bisa && !diam.matches; if (gerak) jalan = requestAnimationFrame(putaran); const t0 = performance.now(); let lukis = 0;
+    const hidup = !diam.matches, gerak = bisa && hidup; if (hidup) jalan = requestAnimationFrame(putaran); const t0 = performance.now(); let lukis = 0;
     for (const c of semua) {
       const r = c.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight) continue;
       const w = Math.min(480, Math.round(r.width * Math.min(2, devicePixelRatio || 1))); if (c.width !== w || c.height !== w) { c.width = c.height = w; c.isi = 0; }
@@ -46,6 +46,10 @@
         g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, w, w);
         if (a < 1) { g.globalAlpha = 1 - a; g.drawImage(c.lama, 0, 0, w, w); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a; } else c.lebur = undefined;
         g.drawImage(v, 0, 0, w, w); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; c.isi = 2; lukis = 1;
+      } else if (hidup && !bisa && f.complete && f.naturalWidth) {
+        // mesin lama membuang bagian tembus pandang video: pakai foto yang bernapas pelan, bertumpu di lantai
+        if (ms - (c.napas || 0) < 40 && c.isi === f.src) continue; c.napas = ms; const s = Math.sin(ms / 620), t = w * (.985 + .012 * s), l = w * (1 - .004 * s);
+        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, w); g.drawImage(f, (w - l) / 2, w - t, l, t); c.isi = f.src;
       } else if (c.isi !== 2 && f.complete && f.naturalWidth && c.isi !== f.src) { g.clearRect(0, 0, w, w); g.drawImage(f, 0, 0, w, w); c.isi = f.src; }
     }
     Object.keys(video).forEach(k => { const x = video[k]; if (x.usai) { x.usai = 0; semua.filter(c => c.kunci === k).forEach(c => { ganti(c, berikut(c)); if (c.kunci === k) x.mulai = 0; }); } if (x.v && !x.v.paused && ms - x.dipakai > 250) x.v.pause(); });
