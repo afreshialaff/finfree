@@ -44,7 +44,7 @@ const start = () => { // emulator kadang belum siap, jadi dicoba sampai lima kal
 const tahan = async f => {
   for (let i = 1; ; i++) try { return await f(); } catch (e) {
     if (!/terputus/.test(e.message)) throw e;
-    const info = sh(`dumpsys activity exit-info ${PKG} | grep -m1 -A3 "reason=" || true`); console.log('Aplikasi mati saat diuji:', info || 'alasan tidak tercatat');
+    const info = sh(`dumpsys activity exit-info ${PKG} | grep -A3 "reason=" | grep -m1 "process=${PKG} " || true`); console.log('Aplikasi mati saat diuji:', info || 'alasan tidak tercatat');
     if (i === 3 || !/DEPENDENCY DIED|PACKAGE UPDATED/.test(info)) { console.log(sh(`logcat -d -v brief | grep -E "Killing|has died|${PKG}" | tail -30 || true`)); throw e; }
     await W(4000); start(); await connect(); await W(2000);
     await J(`if(!q('#lock').hidden)for(const c of '2580'){q('[data-pin="'+c+'"]').click();await W(250)}await W(600)`);
@@ -198,7 +198,7 @@ let pid, alasan = '';
 for (let i = 1; ; i++) {
   start(); await W(7000); pid = sh(`pidof ${PKG} || true`);
   if (pid || rusak()) break;
-  alasan = sh(`dumpsys activity exit-info ${PKG} | grep -m1 -A3 "reason=" || true`); console.log('Versi rilis mati saat diuji:', alasan || 'alasan tidak tercatat');
+  alasan = sh(`dumpsys activity exit-info ${PKG} | grep -A3 "reason=" | grep -m1 "process=${PKG} " || true`); console.log('Versi rilis mati saat diuji:', alasan || 'alasan tidak tercatat');
   if (i === 3 || !/DEPENDENCY DIED|PACKAGE UPDATED/.test(alasan)) { console.log(sh(`logcat -d -v brief | grep -E "Killing|has died|${PKG}" | tail -40 || true`)); break; }
 }
 shot('7-rilis');
