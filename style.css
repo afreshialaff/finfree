@@ -171,6 +171,7 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .field { display: grid; gap: 6px; } .field > label, .flabel { font-size: .875rem; font-weight: 600; }
 .field input, .field select, .search { width: 100%; min-height: 48px; border: 1px solid var(--ctl); border-radius: 14px; background: var(--card); padding: 8px 14px; }
 .stack { display: grid; gap: 18px; } .stack > * { min-width: 0; }
+#form { display: contents; } /* supaya tombolnya menempel di layar juga saat formulirnya masih di bawah hasil scan */
 .savebar { position: sticky; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 4; }
 .savebar::before { content: ""; position: absolute; top: -14px; right: -18px; bottom: -20px; left: -18px; background: var(--bg); z-index: -1; }
 .cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 12px 6px; }
@@ -304,7 +305,7 @@ textarea.kode::placeholder { color: var(--muted); opacity: 1; font-family: var(-
 body.locked #app, body.locked #toast, body.locked #party { visibility: hidden; }
 
 .sen { font-size: .55em; opacity: .8; letter-spacing: 0; } .tanda { font-size: 1.75rem; font-weight: 700; letter-spacing: .06em; } .kode { width: 100%; border: 1px solid var(--ctl); border-radius: 14px; background: var(--card); padding: 10px 14px; font: 500 1rem/1.5 ui-monospace, Consolas, monospace; color: inherit; word-break: break-all; resize: none; } #tempel { word-break: normal; font-family: var(--body); }
-.bighide { min-height: 44px; }
+button.num.big { min-height: 44px; }
 /* WebView dan browser lama (Chromium sebelum 87): belum mengenal gap pada flex, grid pada tombol, clamp/max, dan clip-path path().
    Hanya aktif di mesin lama; mesin baru melewati seluruh blok ini. */
 /* Isi struk, pilihan kucing, pilihan huruf */

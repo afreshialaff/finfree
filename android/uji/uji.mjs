@@ -146,8 +146,8 @@ cek('hapus piutang mengembalikan catatan', await J(`const g=G();return !g.utang.
 
 // Kontak dan pengingat jatuh tempo
 await tahan(async () => {
-  start(); await W(500); await J(`location.hash='#/hutang';await W(500);q('main [data-act=utang]').click();await W(300);q('[data-act=kontakhp]').click()`); await W(3500);
-  const depan = sh('dumpsys activity activities | grep -m3 -i resumed'); shot('26-kontak');
+  start(); await W(500); await J(`location.hash='#/hutang';await W(500);q('main [data-act=utang]').click();await W(300);q('[data-act=kontakhp]').click()`); await W(2500);
+  const lihat = () => sh('dumpsys activity activities | grep -m3 -i resumed'); await until(() => /apps.*contact|contacts\//i.test(lihat()), 15000); const depan = lihat(); shot('26-kontak');
   cek('Ambil dari kontak membuka aplikasi kontak', !depan.includes(PKG) && /contact/i.test(depan), depan);
   sh('input keyevent KEYCODE_BACK'); await W(1000); start(); await W(500);
   cek('kontak mengisi formulir', await J(`onFinFreeContact('Budi','+62 812-3456-7890');const r=q('#d-name').value==='Budi'&&q('#d-hp').value==='+6281234567890';q('#dlg [data-x]').click();return r`));

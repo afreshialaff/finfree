@@ -371,13 +371,27 @@
     const urut = (a, f) => a.map(f).sort((x, y) => x - y), T = urut(kata, k => k[5])[kata.length >> 1], x0 = Math.min(...kata.map(k => k[1])), x1 = Math.max(...kata.map(k => k[3])), y0 = Math.min(...kata.map(k => k[2])), y1 = Math.max(...kata.map(k => k[2]));
     const acuan = kata.filter(k => k[3] - k[1] > T * 1.6).map(k => ({ x: (k[1] + k[3]) / 2, y: (k[2] + k[4]) / 2, m: (k[4] - k[2]) / (k[3] - k[1]), b: k[3] - k[1] })).filter(k => Math.abs(k.m) < .6);
     const tengah = acuan.length ? urut(acuan, k => k.m)[acuan.length >> 1] : 0, sx = Math.max(T * 3, (x1 - x0) * .13), sy = Math.max(T * 4, (y1 - y0) * .12);
-    const miring = (x, y) => { let a = tengah * T * .3, b = T * .3; acuan.forEach(k => { const w = k.b * Math.exp(-(((x - k.x) / sx) ** 2 + ((y - k.y) / sy) ** 2) / 2); a += w * k.m; b += w; }); return a / b; };
-    const xr = (x0 + x1) / 2, titik = kata.map(k => { let x = (k[1] + k[3]) / 2, y = (k[2] + k[4]) / 2; const n = 14, d = (xr - x) / n; for (let i = 0; i < n; i++) { y += miring(x + d / 2, y) * d; x += d; } return { t: k[0].trim(), a: k[1], z: k[3], v: y, h: k[5] }; }).sort((p, q) => p.v - q.v);
-    const baris = [];
-    titik.forEach(p => {
-      let b = null; for (const r of baris.slice(-3)) { const j = Math.abs(r.v - p.v); if (j < T * .55 && (!b || j < Math.abs(b.v - p.v)) && !r.k.some(o => Math.min(o.z, p.z) - Math.max(o.a, p.a) > T * .5)) b = r; }
-      if (b) { b.k.push(p); b.v = b.k.reduce((s, o) => s + o.v * (o.z - o.a), 0) / b.k.reduce((s, o) => s + (o.z - o.a), 0); } else baris.push({ v: p.v, k: [p] });
-    });
+    /* Di celah kosong antara nama dan harga tidak ada kata yang menunjukkan kemiringan. Beberapa dugaan bentuk kertas dicoba
+       (lurus, berubah dari kiri ke kanan, melengkung), lalu dipakai yang barisnya paling sedikit dan paling rapat. */
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, L = (x1 - x0) / 2 || 1, H = (y1 - y0) / 2 || 1, ciri = (x, y) => { const u = (x - mx) / L; return [1, u, (y - my) / H, u * u - .33]; };
+    const dugaan = (n, ridge) => { // kuadrat terkecil yang mengabaikan pencilan
+      let c = [tengah, 0, 0, 0]; for (let u = 0; u < 4; u++) {
+        const M = [0, 1, 2, 3].map(i => [0, 1, 2, 3].map(j => i === j ? i >= n ? 1e9 : i ? ridge * T : 1e-6 : 0).concat(0));
+        acuan.forEach(k => { const v = ciri(k.x, k.y), s = (k.m - v.reduce((t, q, i) => t + q * c[i], 0)) / .06, w = k.b / (1 + s * s); for (let i = 0; i < 4; i++) { for (let j = 0; j < 4; j++) M[i][j] += w * v[i] * v[j]; M[i][4] += w * v[i] * k.m; } });
+        for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if (i !== j) { const f = M[j][i] / M[i][i]; for (let q = i; q < 5; q++) M[j][q] -= f * M[i][q]; } c = M.map((b, i) => b[4] / b[i]);
+      } return c;
+    };
+    const susun = c => {
+      const miring = (x, y) => { let a = ciri(x, y).reduce((t, q, i) => t + q * c[i], 0) * T * .3, b = T * .3; acuan.forEach(k => { const w = k.b * Math.exp(-(((x - k.x) / sx) ** 2 + ((y - k.y) / sy) ** 2) / 2); a += w * k.m; b += w; }); return a / b; };
+      const xr = mx, titik = kata.map(k => { let x = (k[1] + k[3]) / 2, y = (k[2] + k[4]) / 2; const n = 14, d = (xr - x) / n; for (let i = 0; i < n; i++) { y += miring(x + d / 2, y) * d; x += d; } return { t: k[0].trim(), a: k[1], z: k[3], v: y, h: k[5] }; }).sort((p, q) => p.v - q.v);
+      const baris = [];
+      titik.forEach(p => {
+        let b = null; for (const r of baris.slice(-3)) { const j = Math.abs(r.v - p.v); if (j < T * .55 && (!b || j < Math.abs(b.v - p.v)) && !r.k.some(o => Math.min(o.z, p.z) - Math.max(o.a, p.a) > T * .5)) b = r; }
+        if (b) { b.k.push(p); b.v = b.k.reduce((s, o) => s + o.v * (o.z - o.a), 0) / b.k.reduce((s, o) => s + (o.z - o.a), 0); } else baris.push({ v: p.v, k: [p] });
+      });
+      return { baris, nilai: baris.length + baris.reduce((s, r) => s + r.k.reduce((t, o) => t + Math.abs(o.v - r.v), 0) / r.k.length, 0) / T };
+    };
+    const { baris } = (acuan.length > 5 ? [dugaan(1, 1), dugaan(3, 1), dugaan(4, .3)] : [[tengah, 0, 0, 0]]).map(susun).reduce((p, q) => q.nilai < p.nilai - .3 ? q : p);
     return baris.sort((p, q) => p.v - q.v).map(r => r.k.sort((p, q) => p.a - q.a).reduce((s, p, i, a) => s + (i ? (p.a - a[i - 1].z > T * 1.3 ? '   ' : ' ') : '') + p.t, '')).join('\n');
   }
 
