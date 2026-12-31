@@ -158,11 +158,11 @@ li + li > .tx { border-top: 1px solid var(--line); }
 
 /* Catat */
 .say { background: var(--card); color: var(--ink); border-radius: 20px; padding: 6px; display: flex; align-items: center; gap: 6px; }
-.say input { flex: 1; min-width: 0; border: 0; background: none; min-height: 48px; padding: 0 10px; outline: none; }
+.say { align-items: flex-end; } .say textarea { flex: 1; min-width: 0; border: 0; background: none; height: 48px; max-height: 168px; padding: 12px 10px; font: inherit; line-height: 24px; color: inherit; outline: none; resize: none; }
 .say:focus-within { outline: 3px solid var(--bar); outline-offset: 2px; }
 .say button { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--soft); flex: none; }
 .say button.mic { background: var(--aksen); color: var(--on-aksen); }
-.say button.mic.on { background: var(--utama); color: var(--on-utama); }
+.say button.mic.on { background: var(--ink); color: var(--card); }
 input::placeholder { color: var(--muted); opacity: 1; }
 .amount { display: flex; align-items: baseline; gap: 6px; font-family: var(--display); border-bottom: 2px solid var(--ctl); }
 .amount span { flex: none; font-size: 1.25rem; color: var(--muted); }
@@ -184,7 +184,7 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .week span { display: grid; justify-items: center; gap: 6px; font-size: .75rem; color: var(--muted); }
 .week i { width: 100%; max-width: 30px; border-radius: 8px; background: var(--bar-2); } .week .now { color: var(--ink); font-weight: 700; } .week .now i { background: var(--aksen); }
 .sum { display: block; text-decoration: none; }
-.savebar .btn { min-height: 56px; border-radius: 18px; font-size: 1.0625rem; }
+.savebar > div { display: flex; } .savebar .btn { flex: 1 1 0; min-width: 0; padding-left: 10px; padding-right: 10px; } .savebar [data-act=batal] { flex: 0 0 96px; margin-right: 10px; background: var(--card); } .savebar .err { margin: 0 0 10px; } .savebar .btn { min-height: 56px; border-radius: 18px; font-size: 1.0625rem; }
 .note { background: var(--soft); border-radius: 14px; padding: 12px 14px; font-size: .9375rem; }
 .err { color: var(--warn); font-weight: 600; font-size: .9375rem; } .err:empty { display: none; }
 
@@ -196,12 +196,16 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .voucher { background: var(--soft); border-radius: 22px; padding: 18px; position: relative; text-decoration: none; display: block; overflow: hidden; }
 .voucher .num { font-size: 1.75rem; } .voucher .cat { position: absolute; right: 2px; bottom: 0; width: 118px; } .voucher p { max-width: 68%; }
 
-dialog { border: 0; border-radius: 24px; padding: 22px; width: min(440px, calc(100% - 24px)); background: var(--card); color: var(--ink); max-height: calc(100dvh - 32px); overflow: auto; }
-@media (max-width: 699px) { dialog { width: 100%; max-width: none; margin: auto 0 0; border-radius: 30px 30px 0 0; padding-top: 30px; padding-bottom: calc(22px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 44px); } dialog::before { content: ""; position: absolute; top: 12px; left: 50%; width: 42px; height: 5px; margin-left: -21px; border-radius: 3px; background: var(--ctl); } }
+dialog { border: 0; border-radius: 24px; padding: 0; width: min(440px, calc(100% - 24px)); background: var(--card); color: var(--ink); overflow: hidden; max-height: none; }
+/* Judul dan tombol dialog tetap di tempat; hanya isinya yang bergulir */
+#dlg form { display: flex; flex-direction: column; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
+.dkepala { flex: none; padding: 22px 22px 12px; } .dkepala .pra { margin-top: 12px; } .dbadan { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 22px 20px; align-content: start; } .dkaki { flex: none; padding: 12px 22px 18px; border-top: 1px solid var(--line); background: var(--card); } .dkaki .err { margin: 0 0 10px; } .dkaki .row .btn { flex: 1 1 0; min-width: 0; } .dkaki .btn { min-height: 52px; }
+.dkepala .pra .kb { min-height: 150px; } @media (max-height: 640px) { .dkepala .pra { display: none; } }
+@media (max-width: 699px) { dialog { width: 100%; max-width: none; margin: auto 0 0; border-radius: 30px 30px 0 0; } #dlg form { max-height: calc(100vh - 44px); max-height: calc(100dvh - 44px); } .dkepala { padding-top: 30px; } .dkaki { padding-bottom: calc(18px + env(safe-area-inset-bottom)); } dialog::before { content: ""; position: absolute; top: 12px; left: 50%; width: 42px; height: 5px; margin-left: -21px; border-radius: 3px; background: var(--ctl); } }
 dialog::backdrop { background: rgb(8 22 17 / .6); }
 body.fill nav.tabs { display: none; } body.fill main { padding-bottom: 24px; }
 #toast { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(108px + env(safe-area-inset-bottom)); width: max-content; max-width: calc(100% - 32px); background: var(--utama); color: var(--on-utama); border-radius: 16px; padding: 6px 8px 6px 16px; display: flex; align-items: center; gap: 8px; }
-#toast:empty { display: none; } #toast span { padding: 9px 8px 9px 0; } #toast button { min-height: 44px; padding: 0 12px; font-weight: 700; text-decoration: underline; }
+#toast:empty { display: none; } #toast span { padding: 9px 8px 9px 0; } #toast button { flex: none; white-space: nowrap; min-height: 44px; padding: 0 12px; font-weight: 700; text-decoration: underline; }
 #party { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 20; background: var(--utama); color: var(--on-utama); display: grid; place-content: center; justify-items: center; text-align: center; gap: 8px; padding: 24px; cursor: pointer; }
 #party[hidden] { display: none; } #party .cat { width: min(320px, 80vw); } #party .num { font-size: 2.5rem; }
 .busy { position: relative; height: 8px; border-radius: 4px; background: var(--soft); overflow: hidden; } .busy i { position: absolute; top: 0; right: auto; bottom: 0; left: 0; background: var(--bar); border-radius: 4px; }
@@ -300,13 +304,17 @@ textarea.kode::placeholder { color: var(--muted); opacity: 1; font-family: var(-
 body.locked #app, body.locked #toast, body.locked #party { visibility: hidden; }
 
 .sen { font-size: .55em; opacity: .8; letter-spacing: 0; } .tanda { font-size: 1.75rem; font-weight: 700; letter-spacing: .06em; } .kode { width: 100%; border: 1px solid var(--ctl); border-radius: 14px; background: var(--card); padding: 10px 14px; font: 500 1rem/1.5 ui-monospace, Consolas, monospace; color: inherit; word-break: break-all; resize: none; } #tempel { word-break: normal; font-family: var(--body); }
+.bighide { min-height: 44px; }
 /* WebView dan browser lama (Chromium sebelum 87): belum mengenal gap pada flex, grid pada tombol, clamp/max, dan clip-path path().
    Hanya aktif di mesin lama; mesin baru melewati seluruh blok ini. */
 /* Isi struk, pilihan kucing, pilihan huruf */
-.isi { border: 1px solid var(--line); border-radius: 18px; padding: 6px 14px 14px; background: var(--bg); min-width: 0; } .isi .head { margin: 0; } .isi h3 { font-size: 1rem; margin: 0; }
-.isi ul { margin: 0; padding: 0; list-style: none; } .isi li + li { border-top: 1px solid var(--line); }
-.isi li button { width: 100%; min-height: 52px; padding: 8px 0; border: 0; background: none; display: flex; justify-content: space-between; align-items: center; text-align: left; cursor: pointer; } .isi li button > span:first-child { flex: 1; min-width: 0; margin-right: 12px; }
-.isi li b { display: block; font-weight: 600; font-size: .9375rem; overflow-wrap: anywhere; } .isi li small { color: var(--muted); font-size: .8125rem; } .isi li em { font-style: normal; font-weight: 600; color: var(--good); } .isi li .num { text-align: right; font-weight: 600; white-space: nowrap; } .isi li s { display: block; font-weight: 400; font-size: .8125rem; color: var(--muted); }
+.isi { border: 1px solid var(--line); border-radius: 18px; padding: 6px 14px 14px; background: var(--bg); min-width: 0; } .isi .head { margin: 0; } .isi .head .link { white-space: nowrap; } .isi h3 { font-size: 1rem; margin: 0; } .isi ul + .head, .isi p + .head { margin-top: 10px; }
+.isi ul { margin: 0; padding: 0; list-style: none; } .isi li { display: flex; align-items: center; padding: 4px 0; } .isi li + li { border-top: 1px solid var(--line); }
+.isi li button { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 6px 0; margin-right: 10px; border: 0; background: none; text-align: left; cursor: pointer; }
+.isi li b { display: block; font-weight: 600; font-size: .9375rem; overflow-wrap: anywhere; } .isi li small { display: block; color: var(--muted); font-size: .8125rem; } .isi li em { font-style: normal; font-weight: 600; color: var(--good); }
+.rnilai { position: relative; flex: none; width: 124px; } .rnilai input { width: 100%; min-height: 46px; border: 1px solid var(--ctl); border-radius: 12px; background: var(--card); color: var(--ink); padding: 6px 10px; text-align: right; font: 600 1rem var(--body); font-variant-numeric: tabular-nums; } .rnilai i { position: absolute; left: 10px; top: 0; line-height: 46px; font-style: normal; font-weight: 700; } .rnilai.good input { color: var(--good); padding-left: 20px; }
+.ganti { border: 1px solid var(--line); border-radius: 18px; padding: 8px 14px; background: var(--bg); min-width: 0; } .ganti .row { margin-top: 10px; } .ganti .note { margin: 10px 0 6px; background: var(--card); } .klaimisi { margin: 0; } .klaimisi div { display: flex; justify-content: space-between; padding: 3px 0; font-size: .9375rem; } .klaimisi dd { margin: 0 0 0 12px; white-space: nowrap; } .klaimisi dt { min-width: 0; overflow-wrap: anywhere; }
+.seg a small { font-weight: 600; opacity: .75; }
 .isi dl { margin: 0; padding: 10px 0 0; border-top: 2px dashed var(--line); } .isi dl div { display: flex; justify-content: space-between; padding: 2px 0; font-size: .9375rem; } .isi dd { margin: 0; } .isi .good { color: var(--good); } .isi .tot { font-weight: 700; font-size: 1.0625rem; } .isi .note { margin: 10px 0 0; } .isi .btn { width: 100%; margin-top: 12px; }
 .ptoko { display: flex; align-items: center; } .ptoko .tile { flex: none; margin-right: 12px; } .ptoko small { display: block; color: var(--muted); } .ptoko b { font-size: 1.125rem; }
 #hint summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; } #hint pre { margin: 0; max-height: 240px; overflow: auto; font: 12px/1.5 ui-monospace, monospace; white-space: pre; background: var(--soft); padding: 12px; border-radius: 12px; }
@@ -330,7 +338,7 @@ main > *, .col > * { min-width: 0; } @media (max-width: 999px) { main, .col { gr
   .hero .num.big { font-size: 2.4rem; } .dtotal .lead { font-size: 1.6rem; } .welcome .band h1 { font-size: 1.75rem; } .band > div:not([class]):not([id]) { padding-right: 104px; }
   .top > * + *, .head > * + *, .between > * + *, .dayhead > * + *, .pick > * + *, .hi > * + * { margin-left: 12px; }
   .btn > * + *, .chip > * + *, .say > * + *, .amount > * + *, .chips > * + * { margin-left: 8px; } .days > * + * { margin-left: 5px; } .titik > * + * { margin-left: 14px; } .kal u > * + * { margin-left: 3px; }
-  .row { margin: -5px; } .row > * { margin: 5px; } .warna label { margin: 1px; } .chips.wrap { margin: -4px; } .chips.wrap > *, .chips.wrap > * + * { margin: 4px; } .fprofil .row > * { flex: 0 1 auto; } .cats .garis, .cats .logo { display: flex; align-items: center; justify-content: center; }
+  .row { margin: -5px; } .row > * { margin: 5px; } .dkaki .row { margin: -5px; } .warna label { margin: 1px; } .chips.wrap { margin: -4px; } .chips.wrap > *, .chips.wrap > * + * { margin: 4px; } .fprofil .row > * { flex: 0 1 auto; } .cats .garis, .cats .logo { display: flex; align-items: center; justify-content: center; }
   .quick > *, .cats button, .nuansa button, .hari button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; } .quick > * > * , .cats button > i, .nuansa button > i { margin-bottom: 7px; }
   .say button, .icbtn { display: inline-flex; align-items: center; justify-content: center; }
   .lhead, .saklar { display: flex; } .lhead > .lname, .saklar > span:not(.i3) { flex: 1; min-width: 0; margin: 0 12px; } .saklar > i { flex: none; } .ltile { flex: none; }

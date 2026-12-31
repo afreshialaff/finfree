@@ -1,5 +1,6 @@
 package id.finfree.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
@@ -13,6 +14,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Matrix;
+import android.graphics.Point;
 import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Build;
@@ -20,7 +22,9 @@ import android.os.Bundle;
 import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
@@ -32,6 +36,11 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -48,12 +57,16 @@ import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final String HOST = "finfree.local", HOME = "https://" + HOST + "/index.html";
-    private static final int FILE = 1, SPEECH = 2, SAVE = 3, KONTAK = 4, IZIN = 5;
+    private static final int FILE = 1, SPEECH = 2, SAVE = 3, KONTAK = 4, IZIN = 5, MIK = 6;
     private static WeakReference<MainActivity> live = new WeakReference<>(null);
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private byte[] saveData;
+    private TextRecognizer pembaca; // ML Kit, dibuat saat struk pertama dibaca
+    private SpeechRecognizer pendengar;
+    private boolean mendengar; // benar sampai pengguna menekan Selesai
+    private int kosong; // berapa kali berturut-turut tidak ada suara
     private Intent dibagikan; // isi menu Bagikan yang belum diambil halaman web
 
     static void refresh() {
@@ -102,9 +115,108 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] izin, int[] hasil) {
         super.onRequestPermissionsResult(code, izin, hasil);
+        if (code == MIK) {
+            if (hasil.length > 0 && hasil[0] == PackageManager.PERMISSION_GRANTED) mulaiDengar(); else suara("galat", "izin");
+            return;
+        }
         if (code != IZIN) return;
         js("window.onFinFreeIzin && onFinFreeIzin()");
         if (!Pengingat.boleh(this)) toast("Izin notifikasi belum diberikan, jadi pengingat tidak akan muncul.");
+    }
+
+    private void suara(String jenis, String teks) {
+        js("window.onFinFreeSuara && onFinFreeSuara(" + JSONObject.quote(jenis) + "," + JSONObject.quote(teks) + ")");
+    }
+
+    private static String pertama(Bundle b) {
+        ArrayList<String> a = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        return a == null || a.isEmpty() || a.get(0) == null ? "" : a.get(0);
+    }
+
+    private void mulaiDengar() {
+        mendengar = true;
+        kosong = 0;
+        if (pendengar == null) {
+            pendengar = SpeechRecognizer.createSpeechRecognizer(this);
+            pendengar.setRecognitionListener(new Pendengar());
+        }
+        suara("mulai", "");
+        dengarLagi();
+    }
+
+    private void dengarLagi() {
+        if (pendengar == null || !mendengar) return;
+        // jeda dibuat panjang supaya orang sempat berpikir di tengah kalimat; tidak semua pengenal suara menurutinya
+        pendengar.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3500L)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3500L));
+    }
+
+    private void berhentiDengar() {
+        mendengar = false;
+        if (pendengar != null) {
+            pendengar.destroy();
+            pendengar = null;
+        }
+    }
+
+    /** Pengenal suara berhenti sendiri setiap ada jeda. Di sini ia dinyalakan lagi sampai pengguna menekan Selesai. */
+    private class Pendengar implements RecognitionListener {
+        @Override
+        public void onPartialResults(Bundle b) {
+            String t = pertama(b);
+            if (!t.isEmpty()) suara("sebagian", t);
+        }
+
+        @Override
+        public void onResults(Bundle b) {
+            kosong = 0;
+            suara("hasil", pertama(b));
+            lanjut(0);
+        }
+
+        @Override
+        public void onError(int e) {
+            boolean sepi = e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT, sibuk = e == SpeechRecognizer.ERROR_CLIENT || e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY;
+            if (sepi || sibuk) {
+                suara("putus", "");
+                if (++kosong >= 3) mendengar = false;
+                lanjut(sibuk ? 400 : 0);
+                return;
+            }
+            berhentiDengar();
+            // 12 dan 13: bahasa tidak didukung atau belum diunduh. Layar bicara bawaan HP masih bisa dicoba.
+            suara("galat", e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "izin" : e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ? "jaringan" : "cadangan");
+        }
+
+        private void lanjut(long tunda) {
+            if (mendengar) web.postDelayed(MainActivity.this::dengarLagi, tunda);
+            else {
+                berhentiDengar();
+                suara("selesai", "");
+            }
+        }
+
+        @Override public void onReadyForSpeech(Bundle b) { }
+        @Override public void onBeginningOfSpeech() { }
+        @Override public void onRmsChanged(float v) { }
+        @Override public void onBufferReceived(byte[] b) { }
+        @Override public void onEndOfSpeech() { }
+        @Override public void onEvent(int t, Bundle b) { }
+    }
+
+    /** Tiap kata beserta ujung kiri dan kanannya di tengah tinggi huruf, supaya parser.js bisa menyusun baris di kertas yang melengkung. */
+    private static String kataJson(Text t) {
+        JSONArray out = new JSONArray();
+        for (Text.TextBlock b : t.getTextBlocks()) for (Text.Line l : b.getLines()) for (Text.Element e : l.getElements()) {
+            Point[] p = e.getCornerPoints();
+            if (p == null || p.length < 4) continue;
+            out.put(new JSONArray().put(e.getText()).put((p[0].x + p[3].x) / 2).put((p[0].y + p[3].y) / 2).put((p[1].x + p[2].x) / 2).put((p[1].y + p[2].y) / 2).put((int) Math.hypot(p[0].x - p[3].x, p[0].y - p[3].y)));
+        }
+        return out.toString();
     }
 
     /** Satu kontak yang dipilih pengguna. Pemilihnya memberi izin sekali untuk kontak itu saja. */
@@ -178,7 +290,18 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        if (mendengar) {
+            berhentiDengar();
+            suara("selesai", "");
+        }
+        super.onPause();
+    }
+
+    @Override
     protected void onDestroy() {
+        berhentiDengar();
+        if (pembaca != null) pembaca.close();
         if (live.get() == this) live.clear();
         web.destroy();
         super.onDestroy();
@@ -492,6 +615,48 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void ack(String ids) {
             try { Store.ack(MainActivity.this, ids); } catch (JSONException e) { /* antrean tetap utuh dan dicoba lagi */ }
+        }
+
+        /** Membaca tulisan di foto (JPEG base64) dengan ML Kit di dalam HP. Hasilnya dikirim ke onFinFreeOcr(id, kata); null bila gagal. */
+        @JavascriptInterface
+        public boolean readText(int id, String jpeg) {
+            byte[] d = Base64.decode(jpeg, Base64.DEFAULT);
+            Bitmap b = BitmapFactory.decodeByteArray(d, 0, d.length);
+            if (b == null) return false;
+            runOnUiThread(() -> {
+                try {
+                    if (pembaca == null) pembaca = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+                    pembaca.process(InputImage.fromBitmap(b, 0))
+                        .addOnSuccessListener(t -> js("onFinFreeOcr(" + id + "," + kataJson(t) + ")"))
+                        .addOnFailureListener(e -> js("onFinFreeOcr(" + id + ",null)"));
+                } catch (RuntimeException e) {
+                    js("onFinFreeOcr(" + id + ",null)"); // halaman web memakai pembaca cadangan
+                }
+            });
+            return true;
+        }
+
+        /** Mendengarkan terus sampai stopSpeech. Kabarnya lewat onFinFreeSuara(jenis, teks). */
+        @JavascriptInterface
+        public boolean startSpeech() {
+            if (!SpeechRecognizer.isRecognitionAvailable(MainActivity.this)) return false;
+            runOnUiThread(() -> {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) mulaiDengar();
+                else requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, MIK);
+            });
+            return true;
+        }
+
+        /** buang: hasil yang belum selesai tidak dipakai. */
+        @JavascriptInterface
+        public void stopSpeech(boolean buang) {
+            runOnUiThread(() -> {
+                if (buang) berhentiDengar();
+                else if (pendengar != null) {
+                    mendengar = false;
+                    pendengar.stopListening();
+                }
+            });
         }
 
         @JavascriptInterface

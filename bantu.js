@@ -49,6 +49,13 @@
   /** Nabung per bulan supaya target tercapai tepat waktu. */
   function perBulan(kurang, hari, tempo) { if (tempo <= hari) return kurang; const [y, m] = hari.split('-').map(Number), [a, b] = tempo.split('-').map(Number); return Math.ceil(kurang / Math.max(1, (a - y) * 12 + b - m)); }
 
-  const X = { rapiHp, nomorWa, cicilan, tambahBulan, bagiRata, daftarNama, rutinBaru, rutinBerikut, jadwalIngat, perBulan };
+  /** Rincian satu catatan. isi: barang {n,q,t,d}; lain: biaya (+) dan potongan (-) {n,v}. Pembulatan bukan penghematan. */
+  function hitungRinci(isi, lain) {
+    let kotor = 0, potong = 0, tambah = 0, kurang = 0, hemat = 0;
+    (isi || []).forEach(x => { kotor += x.t; potong += x.d || 0; }); (lain || []).forEach(x => { if (x.v > 0) tambah += x.v; else { kurang -= x.v; if (!/^pembulatan/i.test(x.n)) hemat -= x.v; } });
+    return { kotor: sen(kotor), potong: sen(potong), tambah: sen(tambah), kurang: sen(kurang), disc: sen(potong + hemat), bersih: sen(kotor - potong + tambah - kurang) };
+  }
+
+  const X = { hitungRinci, rapiHp, nomorWa, cicilan, tambahBulan, bagiRata, daftarNama, rutinBaru, rutinBerikut, jadwalIngat, perBulan };
   if (typeof module !== 'undefined' && module.exports) module.exports = X; else root.Bantu = X;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -13,6 +13,13 @@ Memakai Firebase Realtime Database milik Anda sendiri. Isi dikunci di HP (AES-GC
 
 Langkah yang sama ada di aplikasi: Setelan > Panduan dua HP. Pakai versi yang sama di kedua HP supaya semuanya ikut terbaca. Catatan, profil, dan tampilan sama di semua HP; PIN dan tombol sembunyikan saldo tetap per HP. Tanda kecocokan yang sama di halaman Catatan bersama berarti isinya sama persis.
 
+## Struk, suara, dan rincian
+
+- Foto struk dibaca di dalam HP. Di APK oleh Google ML Kit yang modelnya ikut di dalam aplikasi, dengan Tesseract sebagai pemeriksa kedua; di browser oleh Tesseract. Foto tidak dikirim ke mana pun, dan layanan pengirim statistik ML Kit dibuang dari APK (diperiksa di CI).
+- Setiap barang, PPN atau PB1, biaya layanan, biaya penanganan, ongkir, voucher, dan diskon bisa diubah, ditambah, atau dihapus, termasuk di catatan lama.
+- Mikrofon menyala sampai tombol Selesai ditekan. Kalimat panjang dipecah menjadi barang, biaya, dan diskon. Suaranya diolah pengenal suara bawaan HP.
+- Reimburse: bagian belanja yang akan diganti kantor dicatat sebagai uang yang akan kembali, jadi tidak masuk pengeluaran maupun pemasukan. Bisa seluruhnya atau sebagian.
+
 ## Hutang piutang, transaksi rutin, dan pengingat
 
 - Dompet > Hutang: catat piutang dan hutang, cicilan bulanan, pembayaran, sisa yang diikhlaskan, dan patungan. Nomor kontak opsional; dipakai untuk membuka WhatsApp dengan pesan yang sudah terisi atau papan telepon. Pengguna sendiri yang menekan kirim atau panggil.

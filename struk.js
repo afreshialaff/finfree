@@ -86,8 +86,30 @@
     if (!der) return c; const r = der * Math.PI / 180, s = Math.abs(Math.sin(r)), k = Math.abs(Math.cos(r)), o = kanvas(c.width * k + c.height * s, c.width * s + c.height * k), x = o.getContext('2d');
     x.fillStyle = '#fff'; x.fillRect(0, 0, o.width, o.height); x.translate(o.width / 2, o.height / 2); x.rotate(r); x.drawImage(c, -c.width / 2, -c.height / 2); return o;
   }
+  /** Kertas yang melengkung: barisnya naik-turun di sepanjang lebar kertas. Gambar dibagi jadi lajur tegak; pergeseran antar lajur dicari dari pola barisnya, lalu dikembalikan. */
+  function datarkan(c) {
+    const s = kecil(c, Math.max(600, 600 * c.height / c.width)), w = s.width, h = s.height, g = abu(s), N = 20, l = w / N, M = 9, P = [], jendela = Math.round(w * .11), langkah = Math.round(w * .05), R = Math.ceil(h / langkah) + 1;
+    for (let i = 0; i < N; i++) { const a = new Float32Array(h), b = new Float32Array(h); for (let y = 0; y < h; y++) for (let x = Math.floor(i * l); x < Math.floor((i + 1) * l); x++) a[y] += 255 - g[y * w + x] > 90 ? 1 : 0; for (let y = 1; y < h - 1; y++) b[y] = (a[y - 1] + 2 * a[y] + a[y + 1]) / 4; P.push(b); }
+    // geser[i][r]: naik-turunnya lajur i+1 terhadap lajur i di sekitar tinggi r; bobotnya seberapa jelas pola itu
+    const geser = [], bobot = [];
+    for (let i = 0; i < N - 1; i++) {
+      geser.push(new Float32Array(R)); bobot.push(new Float32Array(R));
+      for (let r = 0; r < R; r++) {
+        const y0 = Math.max(M, r * langkah - jendela), y1 = Math.min(h - M, r * langkah + jendela); if (y1 - y0 < jendela) continue; let maks = 0, d0 = 0; const nilai = [];
+        for (let d = -M; d <= M; d++) { let ab = 0, aa = 0, bb = 0, ma = 0, mb = 0; for (let y = y0; y < y1; y++) { ma += P[i][y]; mb += P[i + 1][y + d]; } const n = y1 - y0; ma /= n; mb /= n; for (let y = y0; y < y1; y++) { const a = P[i][y] - ma, b = P[i + 1][y + d] - mb; ab += a * b; aa += a * a; bb += b * b; } const v = aa > n * .3 && bb > n * .3 ? ab / Math.sqrt(aa * bb) : 0; nilai.push(v); if (v > maks) { maks = v; d0 = d; } }
+        if (maks > .45 && Math.abs(d0) < M) { const a = nilai[d0 + M - 1], b = nilai[d0 + M + 1], k = a - 2 * maks + b; geser[i][r] = d0 + (k ? (a - b) / (2 * k) : 0); bobot[i][r] = (maks - .4) ** 2; }
+      }
+    }
+    // lajur kosong atau ragu mengikuti tetangganya; kemiringan kertas berubah perlahan
+    const halus = geser.map((a, i) => a.map((_, r) => { let j = 0, b = .02; for (let p = Math.max(0, i - 3); p <= Math.min(N - 2, i + 3); p++) for (let q = Math.max(0, r - 4); q <= Math.min(R - 1, r + 4); q++) { const k = bobot[p][q] * Math.exp(-((p - i) ** 2) / 3 - ((q - r) ** 2) / 8); j += k * geser[p][q]; b += k; } return j / b; }));
+    const D = [new Float32Array(R)]; for (let i = 1; i < N; i++) D.push(D[i - 1].map((v, r) => v + halus[i - 1][r]));
+    let maks = 0; for (let r = 0; r < R; r++) { const t = D[N >> 1][r]; for (let i = 0; i < N; i++) { D[i][r] -= t; maks = Math.max(maks, Math.abs(D[i][r])); } } if (maks < 3) return c;
+    const W = c.width, H = c.height, z = W / w, x2 = c.getContext('2d'), A = x2.getImageData(0, 0, W, H), B = x2.createImageData(W, H), a = new Uint32Array(A.data.buffer), b = new Uint32Array(B.data.buffer);
+    for (let x = 0; x < W; x++) { const p = Math.min(N - 1.001, Math.max(0, x / z / l - .5)), i = p | 0, f = p - i; for (let y = 0; y < H; y++) { const q = y / z / langkah, r = q | 0, e = q - r, d = ((D[i][r] * (1 - f) + D[i + 1][r] * f) * (1 - e) + (D[i][r + 1] * (1 - f) + D[i + 1][r + 1] * f) * e) * z, t = Math.round(y + d); b[y * W + x] = t >= 0 && t < H ? a[t * W + x] : 0xffffffff; } }
+    x2.putImageData(B, 0, 0); return c;
+  }
   /** Foto menjadi gambar hitam-putih lembut yang siap dibaca. balik: putaran tambahan (90, 180, 270) untuk percobaan berikutnya. */
-  function siapkan(sumber, balik) {
+  function siapkan(sumber, balik, lengkung) {
     const asal = kecil(sumber, 4200), k = kertas(asal); let c = asal;
     if (k) { c = kanvas(k.w, k.h); c.getContext('2d').drawImage(asal, k.x, k.y, k.w, k.h, 0, 0, c.width, c.height); }
     const arah = (rebah(c) ? 270 : 0) + (balik || 0); if (arah % 360) c = putar(c, arah % 360);
@@ -95,7 +117,15 @@
     // lebar kertas dibuat sekitar 1200 piksel (kira-kira 25-30 piksel per huruf); luasnya dibatasi agar HP kecil tetap kuat
     let z = 1200 / c.width; z = Math.min(z, 3, Math.sqrt(5.5e6 / (c.width * c.height)));
     const o = kanvas(c.width * z, c.height * z), x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, o.width, o.height);
-    return ratakan(o, true);
+    ratakan(o, true); if (!lengkung) return o;
+    // percobaan untuk struk sulit: luruskan lengkungnya, lalu kaburkan tipis supaya cetakan titik-titik menyatu jadi huruf
+    const d = datarkan(o), b = kanvas(d.width, d.height), y = b.getContext('2d'); y.filter = 'blur(1.6px)'; y.drawImage(d, 0, 0); return b;
   }
-  window.Struk = { siapkan, kertas, miring, rebah };
+  /** Foto berwarna yang dipotong ke kertasnya dan ditegakkan, untuk pembaca bawaan aplikasi Android. */
+  function foto(sumber, balik) {
+    const asal = kecil(sumber, 4200), k = kertas(asal); let c = asal;
+    if (k) { c = kanvas(k.w, k.h); c.getContext('2d').drawImage(asal, k.x, k.y, k.w, k.h, 0, 0, c.width, c.height); }
+    const arah = ((rebah(c) ? 270 : 0) + (balik || 0)) % 360; if (arah) c = putar(c, arah); const m = miring(c); if (m) c = putar(c, -m); return kecil(c, 2400);
+  }
+  window.Struk = { siapkan, foto, kertas, miring, rebah };
 })();
